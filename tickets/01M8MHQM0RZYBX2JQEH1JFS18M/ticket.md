@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-11-29T21:00:18Z"
-updated = "2026-11-29T21:08:24Z"
+updated = "2026-11-29T21:08:25Z"
 persona = "reader"
 capability = "sideways scrolling over clipped code and tables"
 outcome_text = "I can read all of it without changing document by accident"
@@ -24,5 +24,5 @@ bound = true
 
 [[acceptance]]
 text = "Given a panned document, When the reader moves away and back, Then the sideways position is restored and the status line shows the panned column"
-bound = false
+bound = true
 +++
