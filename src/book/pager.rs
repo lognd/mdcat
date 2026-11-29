@@ -73,13 +73,11 @@ pub struct PagerOptions {
     pub images: PagerImages,
 }
 
-/// The widest column count to render at for `--columns` and `--full-width`, as in plain mdcat:
-/// 80 by default, unbounded with `--full-width` or `--columns 0`.
-pub fn max_columns(columns: Option<u16>, full_width: bool) -> u16 {
+/// The widest column count to render at for `--columns` (or its config default): unlike plain
+/// mdcat the pager fills its width unless one is given; 0 is unbounded too.
+pub fn max_columns(columns: Option<u16>) -> u16 {
     match columns {
-        None if full_width => u16::MAX,
-        None => 80,
-        Some(0) => u16::MAX,
+        None | Some(0) => u16::MAX,
         Some(columns) => columns,
     }
 }
@@ -831,6 +829,29 @@ mod tests {
     }
 
     #[test]
+    fn documents_fill_a_wide_terminal_without_columns() {
+        let book = book();
+        let syntax_set = two_face::syntax::extra_newlines();
+        let settings = settings(&syntax_set);
+        let options = PagerOptions {
+            max_columns: max_columns(None),
+            ..options()
+        };
+        let mut pager = Pager::new(book, &settings, &NoopResourceHandler, options, None);
+        assert_eq!(
+            pager.content_area(Rect::new(0, 0, 200, 9)),
+            Rect::new(0, 0, 200, 9)
+        );
+        let shown = screen(&draw(&mut pager, 200, 9));
+        assert!(
+            shown.contains(
+                "Paragraph 1 of the first chapter, long enough to wrap when the terminal is narrow."
+            ),
+            "{shown}"
+        );
+    }
+
+    #[test]
     fn contents_are_closed_until_tab_opens_them() {
         with_pager(|pager| {
             let closed = screen(&draw(pager, 60, 10));
@@ -965,10 +986,9 @@ mod tests {
     }
 
     #[test]
-    fn max_columns_follows_columns_and_full_width() {
-        assert_eq!(max_columns(None, false), 80);
-        assert_eq!(max_columns(None, true), u16::MAX);
-        assert_eq!(max_columns(Some(0), false), u16::MAX);
-        assert_eq!(max_columns(Some(100), false), 100);
+    fn max_columns_fills_the_width_unless_columns_is_given() {
+        assert_eq!(max_columns(None), u16::MAX);
+        assert_eq!(max_columns(Some(0)), u16::MAX);
+        assert_eq!(max_columns(Some(100)), 100);
     }
 }

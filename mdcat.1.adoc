@@ -88,7 +88,7 @@ mdcat collects every `.md` file below the directory, honouring `.gitignore` the 
 A document only appears once, where it is first placed.
 
 On a terminal the book opens in mdcat's built-in pager, one document at a time; `--paginate`, `$MDCAT_PAGER` and `$PAGER` do not apply.
-The pager renders documents at the width mdcat would use (see `--columns` and `--full-width`), re-renders them when the terminal is resized, and draws inline images if the terminal supports the kitty, iTerm2 or Sixel graphics protocol (or the one `--image-protocol` names; `none` shows images as text).
+The pager renders documents at the full width of the terminal, or at most as wide as `--columns` asks, re-renders them when the terminal is resized, and draws inline images if the terminal supports the kitty, iTerm2 or Sixel graphics protocol (or the one `--image-protocol` names; `none` shows images as text).
 Each document keeps its scroll position while you move back and forth.
 A quiet status line at the bottom shows the document's title, its position in the book (for example `3/17`), where the reading order came from (`README + by path`, or the sources used, such as `by path, guide/SUMMARY.md`, and how many documents an index left out, like `design/README.md +1 unlisted`), how far down the document you are (`(END)` once its last line is visible, followed by the title of the next document if there is one), and a key hint.
 

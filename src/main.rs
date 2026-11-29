@@ -547,7 +547,7 @@ fn main() {
                 let resource_handler = create_resource_handler(resource_access).unwrap();
                 if let Some(book) = book_pager {
                     let options = book::PagerOptions {
-                        max_columns: book::max_columns(columns, full_width),
+                        max_columns: book::max_columns(columns),
                         margin,
                         tabs,
                         images: book::PagerImages::from_choice(image_protocol),
