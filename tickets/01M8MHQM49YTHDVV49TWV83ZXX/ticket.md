@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-11-29T21:00:18Z"
-updated = "2026-11-29T21:13:30Z"
+updated = "2026-11-29T21:13:31Z"
 persona = "reader"
 capability = "touchpad and wheel scrolling in the pager"
 outcome_text = "an imperfect swipe only scrolls"
@@ -24,5 +24,5 @@ bound = true
 
 [[acceptance]]
 text = "Given the pager exits or panics, When the terminal is restored, Then mouse capture is disabled"
-bound = false
+bound = true
 +++
