@@ -2,7 +2,8 @@
 id = "01M8MHQKWBN5XN4GVVQ9ATPGBX"
 title = "Fill the terminal width in the book pager"
 type = "story"
-category = "in-progress"
+category = "done"
+outcome = "done"
 priority = "high"
 points = 1
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
