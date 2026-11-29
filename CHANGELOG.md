@@ -8,6 +8,67 @@ Use `cargo release` to create a new release.
 
 ## [Unreleased]
 
+## [2.20.2] – 2026-11-19
+
+### Added
+- Detect the Rex terminal (`$TERM_PROGRAM` is `rex`, or `$TERM` is `xterm-rex`) and show images
+  inline in it with the kitty graphics protocol, as in Ghostty.
+- `text` in the `h1_text` style of `[theme.styles]` sets the marker written before H1 headings,
+  like it does for `h2` to `h6` (see [#65](https://github.com/BIRSAx2/mdcat/issues/65)).
+
+### Changed
+- Sixel images use a slightly different colour palette, closer to the original image, after the
+  update to icy_sixel 0.7.
+
+### Security
+- Update `libz-sys` to 1.1.33, for the zlib heap buffer overflow in RUSTSEC-2026-0544.
+
+## [2.20.1] – 2026-11-13
+
+### Fixed
+- The x86_64 Linux release binary crashed with `Illegal instruction` on CPUs without AVX. The 2.20.0
+  binary was built on Ubuntu 26.04 (the new `ubuntu-latest`), whose compiler emitted AVX
+  instructions for the bundled curl. Release binaries are now built on Ubuntu 24.04 again (see
+  [#63]).
+- The man page in the release archives is now the file `mdcat.1`, not a directory `mdcat.1/` with
+  the man page in it, as it was since 2.6.1. Packagers that read `mdcat.1/mdcat.1` from the archive
+  need to read `mdcat.1` instead.
+
+## [2.20.0] – 2026-11-10
+
+### Added
+- `--stream`/`defaults.stream` in `~/.config/mdcat/config.toml` renders the input block by block
+  as it arrives, instead of after reading all of it, e.g. to follow Markdown while a program
+  writes it. A block ends at a blank line followed by a line that is not indented, outside of
+  fenced code blocks, HTML blocks such as `<pre>` and comments, and frontmatter. Frontmatter is
+  stripped, or rendered as a table with `--frontmatter`, as without `--stream`. Reference links
+  and footnotes only resolve against definitions in the same block, and otherwise render as
+  literal text. `--no-stream`, `--toc`, and `--watch` turn off `defaults.stream`.
+
+### Fixed
+- No longer panics on a definition list inside a list item (see [#58]).
+- SVG images that name a generic font family (e.g. `sans-serif` or `monospace`) now fall back to
+  an installed font instead of rendering their text without a font (see [#60]).
+
+## [2.19.0] – 2026-10-19
+
+### Added
+- `--frontmatter`/`defaults.frontmatter` in `~/.config/mdcat/config.toml` renders YAML/TOML
+  frontmatter as a `Key`/`Value` table instead of stripping it. Off by default, to avoid silently
+  changing existing output. Falls back to stripping, as before, if the frontmatter isn't a flat
+  key-value mapping or fails to parse (see [#53]).
+- Auto-detect Sixel support on terminals mdcat doesn't otherwise recognize from
+  `$TERM`/`$TERM_PROGRAM`, by sending a Primary Device Attributes (DA1) query and checking for
+  Sixel graphics (extension `4`) in the response -- the standards-documented way to detect Sixel
+  support, rather than relying solely on terminal-identity heuristics. Only runs once at startup,
+  for an interactive terminal mdcat couldn't otherwise identify, and only if no `--image-protocol`
+  was given (see [#56]).
+
+### Fixed
+- SVG images now rasterize at the resolution needed to fill their terminal cell area, instead of
+  always at their native size and then (sometimes) blurrily upscaled. A small SVG (e.g. a 24x24
+  icon) previously stayed tiny, or lost quality when stretched to fill a row (see [#55]).
+
 ## [2.18.0] – 2026-10-01
 
 ### Added
@@ -67,6 +128,12 @@ Use `cargo release` to create a new release.
 [#48]: https://github.com/BIRSAx2/mdcat/issues/48
 [#50]: https://github.com/BIRSAx2/mdcat/issues/50
 [#52]: https://github.com/BIRSAx2/mdcat/issues/52
+[#53]: https://github.com/BIRSAx2/mdcat/issues/53
+[#55]: https://github.com/BIRSAx2/mdcat/issues/55
+[#56]: https://github.com/BIRSAx2/mdcat/issues/56
+[#58]: https://github.com/BIRSAx2/mdcat/issues/58
+[#60]: https://github.com/BIRSAx2/mdcat/issues/60
+[#63]: https://github.com/BIRSAx2/mdcat/issues/63
 
 ## [2.15.0] – 2026-08-03
 
@@ -1109,7 +1176,11 @@ Use `cargo release` to create a new release.
 - Support ordered and unordered lists, with nest.
 - Show links, with references grouped by section.
 
-[Unreleased]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.18.0...HEAD
+[Unreleased]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.20.2...HEAD
+[2.20.2]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.20.1...mdcat-2.20.2
+[2.20.1]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.20.0...mdcat-2.20.1
+[2.20.0]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.19.0...mdcat-2.20.0
+[2.19.0]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.18.0...mdcat-2.19.0
 [2.18.0]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.17.0...mdcat-2.18.0
 [2.17.0]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.16.1...mdcat-2.17.0
 [2.16.1]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.16.0...mdcat-2.16.1

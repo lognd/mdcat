@@ -1,8 +1,8 @@
 = mdcat(1)
 Sebastian Wiesner <sebastian@swsnr.de>
 :doctype: manpage
-:revnumber: 2.18.0
-:revdate: 2026-10-01
+:revnumber: 2.20.2
+:revdate: 2026-11-19
 :mansource: mdcat {revnumber}
 :manmanual: mdcat
 
@@ -112,8 +112,11 @@ A single `SUMMARY.md` given without `--book` still renders as one ordinary docum
 
 === Image support
 
-In iTerm2, kitty, WezTerm, and Ghostty mdcat prints inline images.
+In iTerm2, kitty, WezTerm, Ghostty, and Rex mdcat prints inline images.
 mdcat supports most standard pixel formats by default.
+
+On `foot` and `xterm` mdcat also prints images via the Sixel protocol.
+For any other terminal that `$TERM`/`$TERM_PROGRAM` doesn't identify, mdcat asks the terminal itself whether it supports Sixel graphics, via a Primary Device Attributes (DA1) query, before falling back to no inline images.
 
 mdcat silently ignores images larger than 100 MiB, under the assumption that images of that size cannot reasonably be rendered in a terminal.
 
@@ -141,7 +144,7 @@ Mermaid.
 
 === SVG support
 
-In iTerm2, kitty, WezTerm, and Ghostty mdcat renders SVG images into pixel graphics using the https://github.com/RazrFalcon/resvg[resvg] library.
+In iTerm2, kitty, WezTerm, Ghostty, and Rex mdcat renders SVG images into pixel graphics using the https://github.com/RazrFalcon/resvg[resvg] library.
 Currently this library only supports SVG 1, and only the static subset thereof; see https://github.com/RazrFalcon/resvg#svg-support[SVG support] for details.
 While this is sufficient for most simple SVG images, complex SVG images may fail to render or render incompletely.
 
@@ -217,10 +220,37 @@ Defaults to `auto`, which detects dark or light mode from the terminal, unless `
 [[emoji-option]]--emoji::
     Render GitHub-style emoji shortcodes (e.g. `:+1:`) as Unicode emoji.
 
+[[frontmatter-option]]--frontmatter::
+    Render YAML/TOML frontmatter as a table instead of stripping it.
+    Has no effect if the frontmatter isn't a flat key-value mapping, or fails to parse; it's stripped as usual in that case.
+
 -w::
 --watch::
     Watch the input file and re-render on every change.
     Requires exactly one FILE argument, and does not work with standard input or `--paginate`.
+
+[[stream-option]]--stream::
+    Render the input block by block as it arrives, instead of after reading all of it, e.g. to follow Markdown while a program writes it.
++
+A block ends at a blank line followed by a line that is not indented, outside of fenced code blocks, HTML blocks which only an end tag or marker closes, e.g. `<pre>` or comments, and frontmatter; indented lines, e.g. another paragraph of a list item, continue the block before.
+mdcat renders each block when the first line of the next block arrives, and the last block at the end of the input.
++
+Frontmatter is part of the first block, and mdcat strips it, or renders it as a table with <<frontmatter-option,`--frontmatter`>>, as without `--stream`.
+If a blank line follows a `---` or `+++` delimiter on the first line of the input, or no closing delimiter follows within 80 lines, mdcat renders the delimiter and the lines after it as Markdown, e.g. as a thematic break, even if a closing delimiter follows later; without `--stream`, mdcat strips all up to that closing delimiter as frontmatter.
++
+mdcat parses each block on its own.
+Thus a reference link or image, e.g. `[text][label]`, `[label][]`, `[label]`, or `![alt][label]`, and a footnote reference, e.g. `[^1]`, only resolve against a definition in the same block; with a definition in an earlier or a later block, they render as literal text.
+Definitions are usually in blocks of their own, e.g. at the end of the input, so most references and footnote references render as literal text with `--stream`; footnote definitions still render as numbered notes.
++
+Also, in a list in which blank lines separate only some items, the items which no blank line separates render without blank lines between them.
++
+Conflicts with `--toc` and `--watch`.
+
+--no-stream::
+    Read all of the input before rendering it.
++
+This is the default, unless the configuration file sets `stream`.
+`--toc` and `--watch` also turn off a `stream` default from the configuration file.
 
 --toc::
     Print a table of contents generated from the document's headings before its content.
@@ -308,6 +338,13 @@ Each key sets the default value for a CLI flag, used only when that flag isn't p
 `emoji`::
     Default for <<emoji-option,`--emoji`>>.
 
+`frontmatter`::
+    Default for <<frontmatter-option,`--frontmatter`>>.
+
+`stream`::
+    Default for <<stream-option,`--stream`>>.
+    `--no-stream`, `--toc`, and `--watch` turn it off.
+
 `columns`::
     Default for <<columns-option,`--columns`>>.
 
@@ -354,7 +391,7 @@ Each entry is a table with any of:
     * `fg`: foreground colour.
     * `bg`: background colour.
     * `modifiers`: a list of `bold`, `dimmed`, `italic`, `underline`, `blink`, `invert`, `hidden`, `strikethrough`.
-    * `text`: for `h2`-`h6`, the marker written before the heading text (default `━━ `, `── `, `┄ `, `╌ `, `· `); for `alert_note`-`alert_caution`, the icon and label written for that alert (default `ℹ NOTE`, `◆ TIP`, `★ IMPORTANT`, `⚠ WARNING`, `✖ CAUTION`). Ignored for other style names.
+    * `text`: for `h1_text` and `h2`-`h6`, the marker written before the heading text (default none, `━━ `, `── `, `┄ `, `╌ `, `· `; the H1 marker follows the heading's one-column padding and is drawn in the `h1_text` style); for `alert_note`-`alert_caution`, the icon and label written for that alert (default `ℹ NOTE`, `◆ TIP`, `★ IMPORTANT`, `⚠ WARNING`, `✖ CAUTION`). Ignored for other style names.
 +
 A colour value is a `#rrggbb` hex code, an ANSI colour name (`black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, or the `bright-` prefixed variant of any of these), or a name defined in `[theme.palette]`.
 +
@@ -376,6 +413,7 @@ It understands the following values.
     * `wezterm`: WezTerm.  Note that WezTerm sets `$TERM` to `xterm-256color` by default, and only uses `wezterm` for `$TERM` if explicitly configured to do so.
     * `xterm-kitty`: kitty
     * `xterm-ghostty`: Ghostty
+    * `xterm-rex`: Rex
 +
 For all other values `mdcat` proceeds to check `$TERM_PROGRAM`.
 
@@ -387,6 +425,7 @@ TERM_PROGRAM::
     * `WezTerm`: WezTerm
     * `vscode`: VSCode integrated terminal.
     * `ghostty`: Ghostty
+    * `rex`: Rex
 +
 For all other values `mdcat` ends terminal detection and assumes that the terminal is only capable of standard ANSI formatting.
 
@@ -455,6 +494,7 @@ https://iterm2.com/documentation-escape-codes.html[Marks].
 * https://github.com/kovidgoyal/kitty[kitty]: Inline images (https://sw.kovidgoyal.net/kitty/graphics-protocol.html[kitty Graphics protocol]).
 * https://wezfurlong.org/wezterm/[WezTerm]: Inline images (kitty graphics protocol, see above).
 * https://mitchellh.com/ghostty[Ghostty]: Inline images (kitty graphics protocol, see above).
+* https://superlogical.com[Rex]: Inline images (kitty graphics protocol, see above).
 
 == Bugs
 

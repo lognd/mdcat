@@ -27,9 +27,9 @@ jobs:
       attestations: write
     strategy:
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
@@ -40,8 +40,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - uses: actions/download-artifact@v4
+      # With a name, the artifact goes directly into path, not into path/mdcat.1/.
+      - uses: actions/download-artifact@v8
         with:
+          name: mdcat.1
           path: ./artifacts
       - run: mv artifacts/mdcat.1 .
       - run: cargo build --locked --target '${{ matrix.target }}' --release
@@ -69,7 +71,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: ./artifacts
       - run: mkdir ./assets

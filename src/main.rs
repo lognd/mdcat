@@ -277,13 +277,13 @@ fn list_themes() -> anyhow::Result<()> {
             theme: resolved.mdcat,
             syntax_theme,
         };
-        writeln!(writer, "=== {name} ===\n").or_else(&ignore_broken_pipe)?;
+        writeln!(writer, "=== {name} ===\n").or_else(ignore_broken_pipe)?;
         let parser = MarkdownParser::new_ext(THEME_SAMPLE, markdown_options(false));
         push_tty(&settings, &env, &NoopResourceHandler, &mut writer, parser)
-            .or_else(&ignore_broken_pipe)?;
-        writeln!(writer).or_else(&ignore_broken_pipe)?;
+            .or_else(ignore_broken_pipe)?;
+        writeln!(writer).or_else(ignore_broken_pipe)?;
     }
-    writer.flush().or_else(&ignore_broken_pipe)?;
+    writer.flush().or_else(ignore_broken_pipe)?;
     Ok(())
 }
 
@@ -342,11 +342,19 @@ fn main() {
     let smart_punctuation =
         args.smart_punctuation || defaults.and_then(|d| d.smart_punctuation).unwrap_or(false);
     let emoji = args.emoji || defaults.and_then(|d| d.emoji).unwrap_or(false);
+    let frontmatter = args.frontmatter || defaults.and_then(|d| d.frontmatter).unwrap_or(false);
     let columns = args.columns.or_else(|| defaults.and_then(|d| d.columns));
     let full_width = args.full_width || defaults.and_then(|d| d.full_width).unwrap_or(false);
     let local_only = args.local_only || defaults.and_then(|d| d.local_only).unwrap_or(false);
     let fail_fast = args.fail_fast || defaults.and_then(|d| d.fail_fast).unwrap_or(false);
     let toc = args.toc;
+    // Like an explicit --no-stream, --toc and --watch turn off a stream default from the config
+    // file, since they conflict with --stream.
+    let stream = args.stream
+        || (!args.no_stream
+            && !args.toc
+            && !args.watch
+            && defaults.and_then(|d| d.stream).unwrap_or(false));
     let image_protocol = match args.image_protocol {
         Some(choice) => Some(choice),
         None => match defaults.and_then(|d| d.image_protocol.as_deref()) {
@@ -365,8 +373,10 @@ fn main() {
         margin,
         smart_punctuation,
         emoji,
+        frontmatter,
         toc,
         tabs,
+        stream,
     };
 
     // lessi handles kitty/sixel image escapes without corrupting scrollback (see GH-45),
@@ -374,14 +384,14 @@ fn main() {
     let paginating_with_lessi =
         args.paginate() && resolved_pager_basename().ok().flatten().as_deref() == Some("lessi");
 
-    let terminal = if args.no_colour {
-        TerminalProgram::Dumb
+    let (terminal, terminal_was_auto_detected) = if args.no_colour {
+        (TerminalProgram::Dumb, false)
     } else if args.ansi_only || (args.paginate() && !paginating_with_lessi) {
-        TerminalProgram::Ansi
+        (TerminalProgram::Ansi, false)
     } else if paginating_with_lessi || std::io::IsTerminal::is_terminal(&std::io::stdout()) {
-        TerminalProgram::detect()
+        (TerminalProgram::detect(), true)
     } else {
-        TerminalProgram::Dumb
+        (TerminalProgram::Dumb, false)
     };
 
     let terminal_capabilities = {
@@ -389,6 +399,17 @@ fn main() {
         if terminal != TerminalProgram::Dumb && (!args.paginate() || paginating_with_lessi) {
             if let Some(choice) = image_protocol {
                 caps.image = choice.to_image_capability();
+            } else if terminal_was_auto_detected
+                && terminal == TerminalProgram::Ansi
+                && pulldown_cmark_mdcat::terminal::sixel_probe::detect_sixel_via_device_attributes(
+                    100,
+                ) == Some(true)
+            {
+                // $TERM/$TERM_PROGRAM didn't identify a known terminal, but it may still
+                // support Sixel graphics; ask it directly via a Primary Device Attributes
+                // (DA1) query rather than assuming no image support (see GH-56).
+                use pulldown_cmark_mdcat::terminal::capabilities::{sixel, ImageCapability};
+                caps.image = Some(ImageCapability::Sixel(sixel::SixelProtocol));
             }
         }
         caps

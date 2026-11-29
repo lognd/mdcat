@@ -41,6 +41,10 @@ pub struct Defaults {
     pub smart_punctuation: Option<bool>,
     /// Default for `--emoji`.
     pub emoji: Option<bool>,
+    /// Default for `--frontmatter`.
+    pub frontmatter: Option<bool>,
+    /// Default for `--stream`.
+    pub stream: Option<bool>,
     /// Default for `--columns`.
     pub columns: Option<u16>,
     /// Default for `--full-width`.
@@ -286,6 +290,9 @@ pub fn apply_theme(config: &ThemeConfig, base: Theme) -> Result<Theme> {
             "h1_text" => {
                 let style = resolve(theme.h1_text_style)?;
                 theme = theme.with_h1(style);
+                if let Some(text) = &style_config.text {
+                    theme.h1_marker = text.clone();
+                }
             }
             other => bail!(
                 "Unknown style {other:?} in config file; see the mdcat manpage for valid names"
@@ -443,6 +450,28 @@ mod tests {
     }
 
     #[test]
+    fn overrides_h1_marker_text() {
+        let toml = r##"
+            [styles]
+            h1_text = { fg = "bright-white", text = "⣿⣿⣿ " }
+        "##;
+        let config: ThemeConfig = toml::from_str(toml).unwrap();
+        let theme = apply_theme(&config, Theme::dark()).unwrap();
+        assert_eq!(theme.h1_marker, "⣿⣿⣿ ");
+    }
+
+    #[test]
+    fn h1_without_text_leaves_marker_at_default() {
+        let toml = r##"
+            [styles]
+            h1_text = { fg = "bright-white" }
+        "##;
+        let config: ThemeConfig = toml::from_str(toml).unwrap();
+        let theme = apply_theme(&config, Theme::dark()).unwrap();
+        assert_eq!(theme.h1_marker, "");
+    }
+
+    #[test]
     fn overrides_alert_label_text() {
         let toml = r##"
             [styles]
@@ -474,6 +503,8 @@ mod tests {
         assert_eq!(config.defaults.margin, None);
         assert_eq!(config.defaults.smart_punctuation, None);
         assert_eq!(config.defaults.emoji, None);
+        assert_eq!(config.defaults.frontmatter, None);
+        assert_eq!(config.defaults.stream, None);
         assert_eq!(config.defaults.columns, None);
         assert_eq!(config.defaults.full_width, None);
         assert_eq!(config.defaults.local_only, None);
