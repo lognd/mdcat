@@ -110,7 +110,10 @@ impl View {
 
     /// The largest useful scroll offset of the open document, as of the last draw.
     pub(crate) fn max_scroll(&self) -> u16 {
-        let lines = self.state().map_or(0, MdcatWidgetState::total_lines);
+        let lines = match self.state() {
+            Some(state) => state.total_lines(),
+            None => 0,
+        };
         u16::try_from(lines)
             .unwrap_or(u16::MAX)
             .saturating_sub(self.height)
@@ -119,7 +122,10 @@ impl View {
     /// The largest useful horizontal offset of the open document, as of the last draw; 0 when
     /// no line is clipped.
     pub(crate) fn max_column(&self) -> u16 {
-        let widest = self.state().map_or(0, MdcatWidgetState::widest_line);
+        let widest = match self.state() {
+            Some(state) => state.widest_line(),
+            None => 0,
+        };
         u16::try_from(widest)
             .unwrap_or(u16::MAX)
             .saturating_sub(self.width)
