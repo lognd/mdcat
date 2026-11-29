@@ -1,0 +1,26 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-11-29T21:08:24Z"
+digest = "4d7be6e2ec178f0672b0b5a6ffded202eaa002ecb153e463d8f12e0569cb9890"
+exit_code = 0
+head = "35cbbb47e128f21ddd59b2ebbf60bed1570040fb"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.36s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID fd2d016f-a965-4fa1-ba30-f6f0ed9fbf8b with nextest profile: default
+    Starting 2 tests across 5 binaries (141 tests skipped)
+        PASS [   0.010s] mdcat::bin/mdcat book::pager::tests::keys_map_to_actions
+        PASS [   0.183s] mdcat::bin/mdcat book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.185s] 2 tests run: 2 passed, 141 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(left_and_right_pan_over_clipped_lines_without_changing_document) | test(keys_map_to_actions)'"
+size = 677
+status = "measured"
+test_count = 2
+tests_digest = "18feebf77465883f807ea0a4ae41b8b4f8a16bec7cde070eeac73a5d2a767066"
+at = "2026-11-29T21:08:24Z"
+actor = "lognd"
+rev = 1

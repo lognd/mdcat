@@ -1,0 +1,48 @@
+kind = "evidence"
+accepts = [3]
+captured_at = "2026-11-29T21:07:42Z"
+digest = "20f1287a5ba9d2278e3065bc62e189838fcd4e33427f64fe4eb9a6c3dde924c3"
+exit_code = 100
+failed_tests = ["book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document"]
+head = "ad3ecd909a381942d06c267247c90b27899cf5c0"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 8e751251-bcd5-469c-a58b-62691732a087 with nextest profile: default
+    Starting 1 test across 5 binaries (142 tests skipped)
+        FAIL [   0.119s] mdcat::bin/mdcat book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+  output \u{2500}\u{2500}\u{2500}
+
+    running 1 test
+
+    thread 'book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document' (792659) panicked at src/book/pager.rs:810:13:
+    assertion `left == right` failed
+      left: 8
+     right: 0
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+    test book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document ... FAILED
+
+    failures:
+
+    failures:
+        book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.11s
+
+
+  Cancelling due to test failure: 
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.121s] 1 test run: 0 passed, 1 failed, 142 skipped
+        FAIL [   0.119s] mdcat::bin/mdcat book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+error: test run failed
+'''
+passed = false
+provider = "nextest"
+ref = "-p mdcat -E 'test(left_and_right_pan_over_clipped_lines_without_changing_document)'"
+size = 1465
+status = "measured"
+test_count = 1
+tests_digest = "25b5189327c03c66f34bec0914d36439ee3a5dbe47fc7f180c31fa827d0fae10"
+at = "2026-11-29T21:07:42Z"
+actor = "lognd"
+rev = 1

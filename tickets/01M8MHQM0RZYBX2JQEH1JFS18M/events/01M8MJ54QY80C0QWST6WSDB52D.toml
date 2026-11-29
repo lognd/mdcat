@@ -1,0 +1,49 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-11-29T21:07:40Z"
+digest = "849e63880fac0227b57e45e9209fd4b62c71d5b558d9ef5329c74b98b4e5cb6f"
+exit_code = 100
+failed_tests = ["book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document"]
+head = "ad3ecd909a381942d06c267247c90b27899cf5c0"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 42f128b5-8fa2-405c-a06b-105865363d6b with nextest profile: default
+    Starting 2 tests across 5 binaries (141 tests skipped)
+        PASS [   0.012s] mdcat::bin/mdcat book::pager::tests::keys_map_to_actions
+        FAIL [   0.119s] mdcat::bin/mdcat book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+  output \u{2500}\u{2500}\u{2500}
+
+    running 1 test
+
+    thread 'book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document' (792419) panicked at src/book/pager.rs:810:13:
+    assertion `left == right` failed
+      left: 8
+     right: 0
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+    test book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document ... FAILED
+
+    failures:
+
+    failures:
+        book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.11s
+
+
+  Cancelling due to test failure: 
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.129s] 2 tests run: 1 passed, 1 failed, 141 skipped
+        FAIL [   0.119s] mdcat::bin/mdcat book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+error: test run failed
+'''
+passed = false
+provider = "nextest"
+ref = "-p mdcat -E 'test(left_and_right_pan_over_clipped_lines_without_changing_document) | test(keys_map_to_actions)'"
+size = 1549
+status = "measured"
+test_count = 2
+tests_digest = "18feebf77465883f807ea0a4ae41b8b4f8a16bec7cde070eeac73a5d2a767066"
+at = "2026-11-29T21:07:40Z"
+actor = "lognd"
+rev = 1
