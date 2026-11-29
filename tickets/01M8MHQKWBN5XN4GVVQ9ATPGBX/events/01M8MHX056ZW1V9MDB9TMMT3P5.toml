@@ -1,0 +1,25 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-11-29T21:03:13Z"
+digest = "b16a99d4428afd6708b74c1efb17ff8247e71e3553b98746b1ed1ac99bc6bc27"
+exit_code = 0
+head = "94c281d37b8c96b0e4392a8bae7925b64481ff7c"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 590add98-2328-4eac-aea1-cab0133f3f0f with nextest profile: default
+    Starting 1 test across 5 binaries (141 tests skipped)
+        PASS [   0.115s] mdcat::bin/mdcat book::pager::tests::documents_fill_a_wide_terminal_without_columns
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.117s] 1 test run: 1 passed, 141 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(documents_fill_a_wide_terminal_without_columns)'"
+size = 576
+status = "measured"
+test_count = 1
+tests_digest = "779eb8280a72313898fd48cbe30afaa8464800b630ba067edeb4bcd0338e91b1"
+at = "2026-11-29T21:03:13Z"
+actor = "lognd"
+rev = 1
