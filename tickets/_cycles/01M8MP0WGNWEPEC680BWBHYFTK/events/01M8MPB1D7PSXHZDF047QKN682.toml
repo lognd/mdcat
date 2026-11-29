@@ -1,0 +1,7 @@
+kind = "transition"
+from = "active"
+to = "closed"
+ended = "2026-11-29"
+at = "2026-11-29T22:20:48Z"
+actor = "lognd"
+rev = 1
