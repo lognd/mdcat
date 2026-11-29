@@ -28,5 +28,5 @@ bound = true
 
 [[acceptance]]
 text = "Given several panes, When the wheel scrolls over a pane, Then that pane scrolls, and keys apply to the focused pane"
-bound = false
+bound = true
 +++
