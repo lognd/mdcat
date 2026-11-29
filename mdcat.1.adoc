@@ -103,7 +103,11 @@ kbd:[PgDn], kbd:[Space], kbd:[PgUp]:: Scroll by a page.
 kbd:[g], kbd:[G]:: Go to the top or the bottom of the document.
 kbd:[Tab]:: Open the table of contents.
 kbd:[o]:: Switch to the next reading order that applies to the book (see `--order`), staying on the open document; every document keeps its scroll position.
+kbd:[m]:: Release the mouse, or capture it again; while it is released the status line says `mouse off`.
 kbd:[q], kbd:[Ctrl+C]:: Quit.
+
+The pager captures the mouse, so that the wheel and touchpad gestures scroll and pan the document, or move the selection in the table of contents; they never change the document.
+While the mouse is captured most terminals only select text with kbd:[Shift] held; kbd:[m] releases it for ordinary selection.
 
 The table of contents lists every document in reading order, indented by its nesting in `SUMMARY.md` (or its directory below the book), with the current document in bold and selected.
 Documents an index document left out are listed under an _Unlisted_ heading, which the selection skips.

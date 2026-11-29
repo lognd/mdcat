@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Result};
 
 mod contents;
+mod mouse;
 pub(crate) mod order;
 mod pager;
 

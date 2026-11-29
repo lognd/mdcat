@@ -47,6 +47,8 @@ On a terminal a book opens in a built-in pager:
 | <kbd>g</kbd>/<kbd>G</kbd> | top or bottom of the document |
 | <kbd>Tab</kbd> | table of contents: arrows and <kbd>Enter</kbd> jump, <kbd>Tab</kbd>/<kbd>Esc</kbd> close |
 | <kbd>o</kbd> | switch to the next reading order that applies |
+| wheel, touchpad | scroll and pan; never changes document |
+| <kbd>m</kbd> | release or capture the mouse (<kbd>Shift</kbd>+drag selects while captured) |
 | <kbd>q</kbd> | quit |
 
 Documents fill the width of the terminal unless `--columns` (or `defaults.columns`) caps it.

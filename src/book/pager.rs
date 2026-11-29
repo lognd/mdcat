@@ -3,12 +3,13 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 //! The built-in pager of book mode: one document at a time, with n and p moving between
-//! documents in reading order, Left and Right panning over clipped lines, and a quiet status
-//! line at the bottom.
+//! documents in reading order, Left and Right panning over clipped lines, the wheel scrolling
+//! and panning, and a quiet status line at the bottom.
 
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use mdcat::args::ImageProtocolChoice;
@@ -20,7 +21,7 @@ use pulldown_cmark_mdcat::resources::ResourceUrlHandler;
 use pulldown_cmark_mdcat::{expand_tabs, strip_frontmatter, Environment, Settings};
 use ratatui::backend::Backend;
 use ratatui::crossterm::event::{
-    self as input, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+    self as input, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEvent,
 };
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -29,6 +30,7 @@ use ratatui::{Frame, Terminal};
 use tracing::{event, Level};
 
 use super::contents::Contents;
+use super::mouse::{self, Capture, Wheel};
 use super::Book;
 
 /// The key hint at the right of the status line.
@@ -103,6 +105,7 @@ pub(crate) enum Action {
     CloseContents,
     Confirm,
     NextOrder,
+    ToggleMouse,
     Quit,
 }
 
@@ -128,6 +131,7 @@ pub(crate) fn action_for(key: KeyEvent) -> Option<Action> {
         KeyCode::Esc => Action::CloseContents,
         KeyCode::Enter => Action::Confirm,
         KeyCode::Char('o') => Action::NextOrder,
+        KeyCode::Char('m') => Action::ToggleMouse,
         _ => return None,
     };
     Some(action)
@@ -167,6 +171,8 @@ pub(crate) struct Pager<'a> {
     view_height: u16,
     /// Columns of document shown by the last draw, for clamping the pan.
     view_width: u16,
+    /// Whether the reader wants the mouse captured.
+    mouse: bool,
 }
 
 impl<'a> Pager<'a> {
@@ -199,6 +205,7 @@ impl<'a> Pager<'a> {
             contents: None,
             view_height: 0,
             view_width: 0,
+            mouse: true,
         }
     }
 
@@ -274,6 +281,10 @@ impl<'a> Pager<'a> {
     /// Apply `action` to the table of contents if it is open, else to the open document;
     /// returns `false` once the reader asked to quit.
     pub(crate) fn apply(&mut self, action: Action) -> bool {
+        if action == Action::ToggleMouse {
+            self.mouse = !self.mouse;
+            return true;
+        }
         match self.contents.as_mut() {
             Some(contents) => {
                 match action {
@@ -294,7 +305,8 @@ impl<'a> Pager<'a> {
                     | Action::PreviousDocument
                     | Action::PanRight
                     | Action::PanLeft
-                    | Action::NextOrder => {}
+                    | Action::NextOrder
+                    | Action::ToggleMouse => {}
                 }
                 true
             }
@@ -325,11 +337,35 @@ impl<'a> Pager<'a> {
                 self.contents = Some(Contents::new(self.current, self.book()));
             }
             Action::NextOrder => self.next_order(),
-            Action::CloseContents | Action::Confirm => {}
+            Action::CloseContents | Action::Confirm | Action::ToggleMouse => {}
             Action::Quit => {
                 event!(target: "mdcat::book", Level::DEBUG, "Quitting the pager");
                 return false;
             }
+        }
+        true
+    }
+
+    /// Scroll or pan for a turn of the wheel, never changing document; returns whether the
+    /// event was one, so that mouse movement alone does not redraw.
+    pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) -> bool {
+        let Some(wheel) = Wheel::from_kind(mouse.kind) else {
+            return false;
+        };
+        event!(target: "mdcat::book", Level::TRACE, ?wheel, "Wheel");
+        if let Some(contents) = self.contents.as_mut() {
+            match wheel {
+                Wheel::Up => contents.move_by(-1),
+                Wheel::Down => contents.move_by(1),
+                Wheel::Left | Wheel::Right => {}
+            }
+            return true;
+        }
+        match wheel {
+            Wheel::Up => self.scroll_to(self.scroll().saturating_sub(mouse::WHEEL_LINES)),
+            Wheel::Down => self.scroll_to(self.scroll().saturating_add(mouse::WHEEL_LINES)),
+            Wheel::Left => self.pan_to(self.column().saturating_sub(mouse::WHEEL_COLUMNS)),
+            Wheel::Right => self.pan_to(self.column().saturating_add(mouse::WHEEL_COLUMNS)),
         }
         true
     }
@@ -490,8 +526,8 @@ impl<'a> Pager<'a> {
         }
     }
 
-    /// The status line: title, position, the pan offset if any line is clipped, order source and
-    /// progress, then the key hint.
+    /// The status line: title, position, the pan offset if any line is clipped, whether the
+    /// mouse is released, order source and progress, then the key hint.
     fn status_line(&self, width: u16) -> Line<'static> {
         let book = self.book();
         let chapter = &book.chapters[self.current];
@@ -499,8 +535,9 @@ impl<'a> Pager<'a> {
             0 => String::new(),
             max => format!("   col {}/{max}", self.column()),
         };
+        let released = if self.mouse { "" } else { "   mouse off" };
         let left = format!(
-            " {}   {}/{}{pan}   {}   {}",
+            " {}   {}/{}{pan}{released}   {}   {}",
             chapter.title,
             self.current + 1,
             book.chapters.len(),
@@ -515,27 +552,47 @@ impl<'a> Pager<'a> {
         Line::styled(text, Style::new().add_modifier(Modifier::DIM))
     }
 
-    /// Draw and handle keys until the reader quits; resizes redraw at the new size.
-    fn event_loop<B: Backend>(&mut self, terminal: &mut Terminal<B>) -> Result<()>
+    /// Draw and handle input until the reader quits; resizes redraw at the new size.
+    fn event_loop<B: Backend, W: io::Write>(
+        &mut self,
+        terminal: &mut Terminal<B>,
+        capture: &mut Capture<W>,
+    ) -> Result<()>
     where
         B::Error: Send + Sync + 'static,
     {
         loop {
+            capture
+                .set(self.mouse)
+                .context("Failed to switch mouse capture")?;
             terminal
                 .draw(|frame| self.draw(frame))
                 .context("Failed to draw the pager")?;
+            if !self.handle_input()? {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Wait for input that calls for a redraw; returns `false` once the reader asked to quit.
+    ///
+    /// A gesture sends a burst of wheel events, so these are all applied before redrawing.
+    fn handle_input(&mut self) -> Result<bool> {
+        let mut scrolled = false;
+        loop {
             match input::read().context("Failed to read terminal input")? {
                 Event::Key(key) => {
-                    if let Some(action) = action_for(key) {
-                        if !self.apply(action) {
-                            return Ok(());
-                        }
-                    }
+                    return Ok(action_for(key).is_none_or(|action| self.apply(action)));
                 }
+                Event::Mouse(mouse) => scrolled |= self.handle_mouse(mouse),
                 Event::Resize(columns, rows) => {
                     event!(target: "mdcat::book", Level::TRACE, columns, rows, "Resized");
+                    return Ok(true);
                 }
-                _ => {}
+                _ => return Ok(true),
+            }
+            if scrolled && !input::poll(Duration::ZERO).context("Failed to poll terminal input")? {
+                return Ok(true);
             }
         }
     }
@@ -587,9 +644,13 @@ pub fn run(
         "Starting the pager"
     );
     let mut terminal = ratatui::try_init().context("Failed to set up the terminal")?;
+    mouse::release_on_panic();
+    // Probe for images before capturing, so that mouse reports cannot mix into the answers.
     let picker = image_picker(options.images);
-    let result =
-        Pager::new(book, settings, resource_handler, options, picker).event_loop(&mut terminal);
+    let mut capture = Capture::new(io::stdout());
+    let result = Pager::new(book, settings, resource_handler, options, picker)
+        .event_loop(&mut terminal, &mut capture);
+    drop(capture);
     let restored = ratatui::try_restore();
     result?;
     restored.map_err(|error: io::Error| anyhow::anyhow!("Failed to restore the terminal: {error}"))
@@ -604,6 +665,7 @@ mod tests {
     use pulldown_cmark_mdcat::Theme;
     use ratatui::backend::TestBackend;
     use ratatui::buffer::Buffer;
+    use ratatui::crossterm::event::MouseEventKind;
     use syntect::parsing::SyntaxSet;
 
     use mdcat::args::BookOrder;
@@ -715,6 +777,7 @@ mod tests {
             (KeyCode::Esc, Action::CloseContents),
             (KeyCode::Enter, Action::Confirm),
             (KeyCode::Char('o'), Action::NextOrder),
+            (KeyCode::Char('m'), Action::ToggleMouse),
         ];
         for (code, action) in cases {
             assert_eq!(action_for(press(code)), Some(action), "{code:?}");
@@ -809,6 +872,74 @@ mod tests {
             let status = row(&draw(pager, 200, 10), 9);
             assert_eq!(pager.column(), 0);
             assert!(!status.contains("col "), "{status:?}");
+        });
+    }
+
+    fn wheel(kind: MouseEventKind) -> MouseEvent {
+        MouseEvent {
+            kind,
+            column: 0,
+            row: 0,
+            modifiers: KeyModifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn the_wheel_scrolls_without_changing_document() {
+        with_pager(|pager| {
+            draw(pager, 60, 10);
+            assert!(pager.handle_mouse(wheel(MouseEventKind::ScrollDown)));
+            assert_eq!(pager.scroll(), mouse::WHEEL_LINES);
+            pager.handle_mouse(wheel(MouseEventKind::ScrollRight));
+            pager.handle_mouse(wheel(MouseEventKind::ScrollLeft));
+            assert_eq!((pager.current, pager.column()), (0, 0));
+            pager.handle_mouse(wheel(MouseEventKind::ScrollUp));
+            pager.handle_mouse(wheel(MouseEventKind::ScrollUp));
+            assert_eq!((pager.current, pager.scroll()), (0, 0));
+            assert!(!pager.handle_mouse(wheel(MouseEventKind::Moved)));
+        });
+    }
+
+    #[test]
+    fn the_wheel_pans_over_clipped_lines_without_changing_document() {
+        with_pager_on("wide", |pager| {
+            draw(pager, 40, 10);
+            pager.handle_mouse(wheel(MouseEventKind::ScrollRight));
+            assert_eq!(pager.column(), mouse::WHEEL_COLUMNS);
+            for _ in 0..100 {
+                pager.handle_mouse(wheel(MouseEventKind::ScrollRight));
+            }
+            assert_eq!((pager.current, pager.column()), (0, pager.max_column()));
+            for _ in 0..100 {
+                pager.handle_mouse(wheel(MouseEventKind::ScrollLeft));
+            }
+            assert_eq!((pager.current, pager.column()), (0, 0));
+        });
+    }
+
+    #[test]
+    fn the_wheel_moves_the_selection_in_the_contents() {
+        with_pager(|pager| {
+            draw(pager, 60, 10);
+            pager.apply(Action::ToggleContents);
+            pager.handle_mouse(wheel(MouseEventKind::ScrollDown));
+            pager.apply(Action::Confirm);
+            assert_eq!((pager.current, pager.scroll()), (1, 0));
+        });
+    }
+
+    #[test]
+    fn m_toggles_the_mouse_and_the_status_line_says_when_it_is_off() {
+        with_pager(|pager| {
+            assert!(pager.mouse);
+            assert!(!row(&draw(pager, 80, 10), 9).contains("mouse"));
+            pager.apply(Action::ToggleMouse);
+            assert!(!pager.mouse);
+            let status = row(&draw(pager, 80, 10), 9);
+            assert!(status.contains("1/2   mouse off"), "{status:?}");
+            pager.apply(Action::ToggleContents);
+            pager.apply(Action::ToggleMouse);
+            assert!(pager.mouse && pager.contents.is_some());
         });
     }
 
