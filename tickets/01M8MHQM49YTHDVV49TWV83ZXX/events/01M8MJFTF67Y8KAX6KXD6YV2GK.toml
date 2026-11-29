@@ -1,0 +1,25 @@
+kind = "evidence"
+accepts = [2]
+captured_at = "2026-11-29T21:13:30Z"
+digest = "cda6e4d539654e62239db35dfc6d8123b1bf87347ed327073053a23305b5e463"
+exit_code = 0
+head = "ecd3ba5fa9b386337d8f96b7fb507e30539f73d5"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID a5d83cf2-b4cb-48b5-8d59-a42b23290148 with nextest profile: default
+    Starting 1 test across 5 binaries (149 tests skipped)
+        PASS [   0.205s] mdcat::bin/mdcat book::pager::tests::m_toggles_the_mouse_and_the_status_line_says_when_it_is_off
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.206s] 1 test run: 1 passed, 149 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(m_toggles_the_mouse_and_the_status_line_says_when_it_is_off)'"
+size = 589
+status = "measured"
+test_count = 1
+tests_digest = "4ef6a7d6f39f478ab8dabac3e02cda4a95d9bbeeb9890b745b71241b4e8eaae8"
+at = "2026-11-29T21:13:30Z"
+actor = "lognd"
+rev = 1
