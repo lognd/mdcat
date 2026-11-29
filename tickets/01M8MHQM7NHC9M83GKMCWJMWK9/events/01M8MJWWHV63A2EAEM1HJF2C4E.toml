@@ -1,0 +1,28 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-11-29T21:20:38Z"
+digest = "f5990f5c00cc650bd4d82d7fef6b3aaea596d46c79afb0ff3094c096061c5d31"
+exit_code = 0
+head = "1d0d18f5ba8b60bf2c27d0e1bef438675c8bbd5c"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 29daa593-9c57-43e9-95c9-1852d1dbd38c with nextest profile: default
+    Starting 4 tests across 5 binaries (157 tests skipped)
+        PASS [   0.008s] mdcat::bin/mdcat book::panes::tests::a_split_that_leaves_too_little_room_is_refused
+        PASS [   0.009s] mdcat::bin/mdcat book::panes::tests::splits_halve_the_focused_pane_and_focus_the_new_one
+        PASS [   0.113s] mdcat::bin/mdcat book::pager::tests::ctrl_b_splits_panes_which_keep_their_own_document_and_scroll
+        PASS [   0.128s] mdcat::bin/mdcat book::pager::tests::a_small_terminal_refuses_to_split_and_survives_shrinking
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.129s] 4 tests run: 4 passed, 157 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(ctrl_b_splits_panes) | test(splits_halve) | test(a_split_that_leaves) | test(a_small_terminal)'"
+size = 934
+status = "measured"
+test_count = 4
+tests_digest = "c6f864976e0ccbe4e3b4a4187732a6bd7e2c70746539f72487bbc59551742175"
+at = "2026-11-29T21:20:38Z"
+actor = "lognd"
+rev = 1
