@@ -2,7 +2,8 @@
 id = "01M8MHQM0RZYBX2JQEH1JFS18M"
 title = "Pan clipped lines sideways and change document with n and p"
 type = "story"
-category = "in-progress"
+category = "done"
+outcome = "done"
 priority = "high"
 points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
