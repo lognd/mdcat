@@ -7,7 +7,7 @@ priority = "medium"
 points = 1
 reporter = "lognd"
 created = "2026-11-29T22:15:16Z"
-updated = "2026-11-29T22:19:44Z"
+updated = "2026-11-29T22:20:21Z"
 scope = ["Cargo.lock", "changelog.d/**"]
 
 [[acceptance]]
