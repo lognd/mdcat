@@ -89,11 +89,15 @@ A document only appears once, where it is first placed.
 
 On a terminal the book opens in mdcat's built-in pager, one document at a time; `--paginate`, `$MDCAT_PAGER` and `$PAGER` do not apply.
 The pager renders documents at the full width of the terminal, or at most as wide as `--columns` asks, re-renders them when the terminal is resized, and draws inline images if the terminal supports the kitty, iTerm2 or Sixel graphics protocol (or the one `--image-protocol` names; `none` shows images as text).
-Each document keeps its scroll position while you move back and forth.
+Each document keeps its vertical and sideways position while you move back and forth.
 A quiet status line at the bottom shows the document's title, its position in the book (for example `3/17`), where the reading order came from (`README + by path`, or the sources used, such as `by path, guide/SUMMARY.md`, and how many documents an index left out, like `design/README.md +1 unlisted`), how far down the document you are (`(END)` once its last line is visible, followed by the title of the next document if there is one), and a key hint.
 
-kbd:[Right], kbd:[l]:: Next document in reading order.
-kbd:[Left], kbd:[h]:: Previous document in reading order.
+kbd:[n], `]`:: Next document in reading order.
+kbd:[p], `[`:: Previous document in reading order.
+kbd:[Right], kbd:[l], kbd:[Left], kbd:[h]:: Pan sideways over lines wider than the view, such as long code lines.
+These keys never change the document.
+While any line is clipped the status line shows, after the position, the panned column and the furthest one (for example `col 8/40`).
+An image whose left edge is panned out of view is not drawn.
 kbd:[Down], kbd:[Up]:: Scroll by one line.
 kbd:[PgDn], kbd:[Space], kbd:[PgUp]:: Scroll by a page.
 kbd:[g], kbd:[G]:: Go to the top or the bottom of the document.

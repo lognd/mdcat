@@ -2,8 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-//! The built-in pager of book mode: one document at a time, with Left and Right moving between
-//! documents in reading order and a quiet status line at the bottom.
+//! The built-in pager of book mode: one document at a time, with n and p moving between
+//! documents in reading order, Left and Right panning over clipped lines, and a quiet status
+//! line at the bottom.
 
 use std::collections::HashMap;
 use std::io;
@@ -31,7 +32,10 @@ use super::contents::Contents;
 use super::Book;
 
 /// The key hint at the right of the status line.
-const KEY_HINT: &str = "<-/-> file  Tab contents  q quit";
+const KEY_HINT: &str = "n/p file  Tab contents  q quit";
+
+/// Columns one Left or Right pans.
+const PAN_COLUMNS: u16 = 8;
 
 /// Columns of left margin with `--margin`, matching mdcat's margin writer.
 const MARGIN_COLUMNS: u16 = 2;
@@ -87,6 +91,8 @@ pub fn max_columns(columns: Option<u16>) -> u16 {
 pub(crate) enum Action {
     NextDocument,
     PreviousDocument,
+    PanRight,
+    PanLeft,
     LineDown,
     LineUp,
     PageDown,
@@ -107,8 +113,10 @@ pub(crate) fn action_for(key: KeyEvent) -> Option<Action> {
     }
     let action = match key.code {
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Action::Quit,
-        KeyCode::Right | KeyCode::Char('l') => Action::NextDocument,
-        KeyCode::Left | KeyCode::Char('h') => Action::PreviousDocument,
+        KeyCode::Char('n' | ']') => Action::NextDocument,
+        KeyCode::Char('p' | '[') => Action::PreviousDocument,
+        KeyCode::Right | KeyCode::Char('l') => Action::PanRight,
+        KeyCode::Left | KeyCode::Char('h') => Action::PanLeft,
         KeyCode::Down => Action::LineDown,
         KeyCode::Up => Action::LineUp,
         KeyCode::PageDown | KeyCode::Char(' ') => Action::PageDown,
@@ -157,6 +165,8 @@ pub(crate) struct Pager<'a> {
     contents: Option<Contents>,
     /// Rows of document shown by the last draw, for paging and clamping.
     view_height: u16,
+    /// Columns of document shown by the last draw, for clamping the pan.
+    view_width: u16,
 }
 
 impl<'a> Pager<'a> {
@@ -188,6 +198,7 @@ impl<'a> Pager<'a> {
             current: 0,
             contents: None,
             view_height: 0,
+            view_width: 0,
         }
     }
 
@@ -279,7 +290,11 @@ impl<'a> Pager<'a> {
                     }
                     Action::ToggleContents | Action::CloseContents => self.close_contents(),
                     Action::Quit => return self.apply_to_document(action),
-                    Action::NextDocument | Action::PreviousDocument | Action::NextOrder => {}
+                    Action::NextDocument
+                    | Action::PreviousDocument
+                    | Action::PanRight
+                    | Action::PanLeft
+                    | Action::NextOrder => {}
                 }
                 true
             }
@@ -297,6 +312,8 @@ impl<'a> Pager<'a> {
         match action {
             Action::NextDocument => self.open(self.current + 1),
             Action::PreviousDocument => self.open(self.current.saturating_sub(1)),
+            Action::PanRight => self.pan_to(self.column().saturating_add(PAN_COLUMNS)),
+            Action::PanLeft => self.pan_to(self.column().saturating_sub(PAN_COLUMNS)),
             Action::LineDown => self.scroll_to(self.scroll().saturating_add(1)),
             Action::LineUp => self.scroll_to(self.scroll().saturating_sub(1)),
             Action::PageDown => self.scroll_to(self.scroll().saturating_add(page)),
@@ -331,6 +348,30 @@ impl<'a> Pager<'a> {
         u16::try_from(lines)
             .unwrap_or(u16::MAX)
             .saturating_sub(self.view_height)
+    }
+
+    /// The horizontal offset of the open document.
+    pub(crate) fn column(&self) -> u16 {
+        self.document()
+            .map_or(0, |document| document.state.column())
+    }
+
+    /// Pan the open document to `column`, clamped so that its widest line ends at the right.
+    fn pan_to(&mut self, column: u16) {
+        let column = column.min(self.max_column());
+        event!(target: "mdcat::book", Level::TRACE, column, "Panning");
+        self.document_mut().state.set_column(column);
+    }
+
+    /// The largest useful horizontal offset of the open document, as of the last draw; 0 when
+    /// no line is clipped.
+    fn max_column(&self) -> u16 {
+        let widest = self
+            .document()
+            .map_or(0, |document| document.state.widest_line());
+        u16::try_from(widest)
+            .unwrap_or(u16::MAX)
+            .saturating_sub(self.view_width)
     }
 
     /// How far down the open document the view is: a percent, or `(END)` once its last line is
@@ -417,12 +458,13 @@ impl<'a> Pager<'a> {
             Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
         let content = self.content_area(body);
         self.view_height = content.height;
+        self.view_width = content.width;
         self.load();
         self.render_document(frame, content);
-        // A resize or a re-render at a new width can leave the scroll past the end.
-        let max = self.max_scroll();
-        if self.scroll() > max {
-            self.scroll_to(max);
+        // A resize or a re-render at a new width can leave the scroll or pan past the end.
+        if self.scroll() > self.max_scroll() || self.column() > self.max_column() {
+            self.scroll_to(self.scroll());
+            self.pan_to(self.column());
             self.render_document(frame, content);
         }
         frame.render_widget(self.status_line(status.width), status);
@@ -448,12 +490,17 @@ impl<'a> Pager<'a> {
         }
     }
 
-    /// The status line: title, position, order source and progress, then the key hint.
+    /// The status line: title, position, the pan offset if any line is clipped, order source and
+    /// progress, then the key hint.
     fn status_line(&self, width: u16) -> Line<'static> {
         let book = self.book();
         let chapter = &book.chapters[self.current];
+        let pan = match self.max_column() {
+            0 => String::new(),
+            max => format!("   col {}/{max}", self.column()),
+        };
         let left = format!(
-            " {}   {}/{}   {}   {}",
+            " {}   {}/{}{pan}   {}   {}",
             chapter.title,
             self.current + 1,
             book.chapters.len(),
@@ -630,7 +677,11 @@ mod tests {
     }
 
     fn with_pager(test: impl FnOnce(&mut Pager<'_>)) {
-        let book = book();
+        with_pager_on("long", test);
+    }
+
+    fn with_pager_on(fixture: &str, test: impl FnOnce(&mut Pager<'_>)) {
+        let book = fixture_book(fixture);
         let syntax_set = two_face::syntax::extra_newlines();
         let settings = settings(&syntax_set);
         let mut pager = Pager::new(book, &settings, &NoopResourceHandler, options(), None);
@@ -644,10 +695,14 @@ mod tests {
     #[test]
     fn keys_map_to_actions() {
         let cases = [
-            (KeyCode::Right, Action::NextDocument),
-            (KeyCode::Char('l'), Action::NextDocument),
-            (KeyCode::Left, Action::PreviousDocument),
-            (KeyCode::Char('h'), Action::PreviousDocument),
+            (KeyCode::Char('n'), Action::NextDocument),
+            (KeyCode::Char(']'), Action::NextDocument),
+            (KeyCode::Char('p'), Action::PreviousDocument),
+            (KeyCode::Char('['), Action::PreviousDocument),
+            (KeyCode::Right, Action::PanRight),
+            (KeyCode::Char('l'), Action::PanRight),
+            (KeyCode::Left, Action::PanLeft),
+            (KeyCode::Char('h'), Action::PanLeft),
             (KeyCode::Down, Action::LineDown),
             (KeyCode::Up, Action::LineUp),
             (KeyCode::PageDown, Action::PageDown),
@@ -672,7 +727,7 @@ mod tests {
     }
 
     #[test]
-    fn left_and_right_move_between_documents_and_stop_at_the_ends() {
+    fn next_and_previous_move_between_documents_and_stop_at_the_ends() {
         with_pager(|pager| {
             draw(pager, 60, 10);
             assert!(pager.apply(Action::PreviousDocument));
@@ -720,6 +775,44 @@ mod tests {
     }
 
     #[test]
+    fn left_and_right_pan_over_clipped_lines_without_changing_document() {
+        with_pager_on("wide", |pager| {
+            let before = screen(&draw(pager, 40, 10));
+            assert!(!before.contains("END_OF_WIDE_LINE"), "{before}");
+            pager.apply(Action::PanLeft);
+            assert_eq!(pager.column(), 0);
+            for _ in 0..40 {
+                pager.apply(Action::PanRight);
+            }
+            assert_eq!(pager.current, 0);
+            let panned = pager.column();
+            assert!(panned > 0);
+            assert_eq!(panned, pager.max_column());
+            let buffer = draw(pager, 40, 10);
+            assert!(
+                screen(&buffer).contains("END_OF_WIDE_LINE"),
+                "{}",
+                screen(&buffer)
+            );
+            assert!(
+                row(&buffer, 9).contains(&format!("col {panned}/{panned}")),
+                "{:?}",
+                row(&buffer, 9)
+            );
+            pager.apply(Action::NextDocument);
+            draw(pager, 40, 10);
+            pager.apply(Action::PanRight);
+            assert_eq!((pager.current, pager.column()), (1, 0));
+            pager.apply(Action::PreviousDocument);
+            assert_eq!(pager.column(), panned);
+            // A wide enough terminal clips nothing, so the pan goes back to the left.
+            let status = row(&draw(pager, 200, 10), 9);
+            assert_eq!(pager.column(), 0);
+            assert!(!status.contains("col "), "{status:?}");
+        });
+    }
+
+    #[test]
     fn each_document_keeps_its_scroll_position() {
         with_pager(|pager| {
             draw(pager, 60, 10);
@@ -747,7 +840,7 @@ mod tests {
                 "{status:?}"
             );
             assert!(
-                status.ends_with("<-/-> file  Tab contents  q quit "),
+                status.ends_with("n/p file  Tab contents  q quit "),
                 "{status:?}"
             );
         });
@@ -889,7 +982,7 @@ mod tests {
             let scroll = pager.scroll();
             pager.apply(Action::ToggleContents);
             pager.apply(Action::LineDown);
-            // Left and Right do nothing while the contents are open.
+            // Changing document does nothing while the contents are open.
             pager.apply(Action::PreviousDocument);
             pager.apply(Action::Confirm);
             assert!(!pager.contents.is_some());

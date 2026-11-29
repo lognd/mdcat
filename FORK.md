@@ -41,7 +41,8 @@ On a terminal a book opens in a built-in pager:
 
 | Key | Action |
 |---|---|
-| <kbd>Left</kbd>/<kbd>Right</kbd>, <kbd>h</kbd>/<kbd>l</kbd> | previous or next document |
+| <kbd>p</kbd>/<kbd>n</kbd>, <kbd>[</kbd>/<kbd>]</kbd> | previous or next document |
+| <kbd>Left</kbd>/<kbd>Right</kbd>, <kbd>h</kbd>/<kbd>l</kbd> | pan sideways over clipped lines |
 | <kbd>Up</kbd>/<kbd>Down</kbd>, <kbd>PgUp</kbd>/<kbd>PgDn</kbd>, <kbd>Space</kbd> | scroll |
 | <kbd>g</kbd>/<kbd>G</kbd> | top or bottom of the document |
 | <kbd>Tab</kbd> | table of contents: arrows and <kbd>Enter</kbd> jump, <kbd>Tab</kbd>/<kbd>Esc</kbd> close |

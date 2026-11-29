@@ -1,0 +1,3 @@
+# Narrow chapter
+
+Short.

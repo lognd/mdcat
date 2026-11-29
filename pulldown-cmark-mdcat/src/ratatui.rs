@@ -294,6 +294,7 @@ struct CachedImage {
 #[derive(Default)]
 pub struct MdcatWidgetState {
     scroll: u16,
+    column: u16,
     cache: Option<CachedDocument>,
     image_picker: Option<ImagePicker>,
 }
@@ -322,6 +323,21 @@ impl MdcatWidgetState {
     /// Scroll up by `amount` rows.
     pub fn scroll_up(&mut self, amount: u16) {
         self.scroll = self.scroll.saturating_sub(amount);
+    }
+
+    /// Return the current horizontal scroll offset.
+    pub fn column(&self) -> u16 {
+        self.column
+    }
+
+    /// Set the horizontal scroll offset, to show lines wider than the area, like code blocks.
+    pub fn set_column(&mut self, column: u16) {
+        self.column = column;
+    }
+
+    /// Return the width of the widest cached line in columns, or 0 if nothing has been rendered.
+    pub fn widest_line(&self) -> usize {
+        self.cache.as_ref().map_or(0, |cache| cache.text.width())
     }
 
     /// Clear the cached render output.
@@ -387,7 +403,9 @@ impl MdcatWidgetState {
 }
 
 impl CachedDocument {
-    fn render_images(&mut self, content_area: Rect, scroll: u16, buf: &mut Buffer) {
+    /// Draw the images in view; one whose left edge is panned out of view is left blank, since
+    /// terminal graphics cannot be cropped from the left.
+    fn render_images(&mut self, content_area: Rect, scroll: u16, column: u16, buf: &mut Buffer) {
         for image in &mut self.images {
             if image.line.saturating_add(image.height) <= scroll {
                 continue;
@@ -396,19 +414,20 @@ impl CachedDocument {
                 continue;
             }
 
+            let Some(indent) = image.indent.checked_sub(column) else {
+                continue;
+            };
             let y = content_area
                 .y
                 .saturating_add(image.line.saturating_sub(scroll));
-            let x = content_area.x.saturating_add(image.indent);
+            let x = content_area.x.saturating_add(indent);
             if y >= content_area.y.saturating_add(content_area.height)
                 || x >= content_area.x.saturating_add(content_area.width)
             {
                 continue;
             }
 
-            let width = image
-                .width
-                .min(content_area.width.saturating_sub(image.indent));
+            let width = image.width.min(content_area.width.saturating_sub(indent));
             let height = image
                 .height
                 .min(content_area.y.saturating_add(content_area.height) - y);
@@ -748,18 +767,19 @@ impl StatefulWidget for MdcatWidget<'_, '_> {
         let content_area = self.block.as_ref().map_or(area, |block| block.inner(area));
         let width = content_area.width;
         let scroll = state.scroll;
+        let column = state.column;
         let document = state.rendered_document(&self.renderer, &self.markdown, width);
         let text = match document.as_ref() {
             Ok(document) => document.text.clone(),
             Err(error) => Text::from(format!("Failed to render markdown: {error}")),
         };
-        let mut paragraph = Paragraph::new(text).scroll((scroll, 0));
+        let mut paragraph = Paragraph::new(text).scroll((scroll, column));
         if let Some(block) = self.block {
             paragraph = paragraph.block(block);
         }
         paragraph.render(area, buf);
         if let Ok(document) = document {
-            document.render_images(content_area, scroll, buf);
+            document.render_images(content_area, scroll, column, buf);
         }
     }
 }
