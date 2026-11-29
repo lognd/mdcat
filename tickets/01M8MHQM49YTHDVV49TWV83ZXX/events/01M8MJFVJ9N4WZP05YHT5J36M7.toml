@@ -1,0 +1,26 @@
+kind = "evidence"
+accepts = [3]
+captured_at = "2026-11-29T21:13:31Z"
+digest = "1bcf9144c6c7fa3254cca512b59eb161f26478766359e13d93309beff0ded679"
+exit_code = 0
+head = "ecd3ba5fa9b386337d8f96b7fb507e30539f73d5"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.39s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 4a5ca12b-90bc-4bdd-941b-154dbca6987f with nextest profile: default
+    Starting 2 tests across 5 binaries (148 tests skipped)
+        PASS [   0.013s] mdcat::bin/mdcat book::mouse::tests::capture_writes_only_on_change_and_releases_when_dropped
+        PASS [   0.013s] mdcat::bin/mdcat book::mouse::tests::capture_is_released_when_unwinding_from_a_panic
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.015s] 2 tests run: 2 passed, 148 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(capture_writes_only_on_change_and_releases_when_dropped) | test(capture_is_released_when_unwinding_from_a_panic)'"
+size = 697
+status = "measured"
+test_count = 2
+tests_digest = "4d818cfee35cb21990d9b5a4e83c9c1824e7ccc5cbbff9780f2261c57ea651b0"
+at = "2026-11-29T21:13:31Z"
+actor = "lognd"
+rev = 1
