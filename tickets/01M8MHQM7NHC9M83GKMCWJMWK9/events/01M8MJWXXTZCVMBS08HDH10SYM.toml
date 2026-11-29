@@ -1,0 +1,28 @@
+kind = "evidence"
+accepts = [3]
+captured_at = "2026-11-29T21:20:40Z"
+digest = "e5fad8d2146a3b6051d3b0c45008f3ae113c64314b0d150a9ee34acf53f1b06c"
+exit_code = 0
+head = "1d0d18f5ba8b60bf2c27d0e1bef438675c8bbd5c"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID d730238d-8773-4e5e-8ea7-c61ecbc3eb14 with nextest profile: default
+    Starting 4 tests across 5 binaries (157 tests skipped)
+        PASS [   0.008s] mdcat::bin/mdcat book::panes::tests::zoom_shows_only_the_focused_pane_until_focus_moves
+        PASS [   0.009s] mdcat::bin/mdcat book::panes::tests::closing_gives_the_room_to_the_sibling_and_keeps_the_last_pane
+        PASS [   0.103s] mdcat::bin/mdcat book::pager::tests::the_prefix_shows_the_commands_and_swallows_only_the_next_key
+        PASS [   0.118s] mdcat::bin/mdcat book::pager::tests::x_closes_and_z_zooms_but_the_last_pane_stays
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.119s] 4 tests run: 4 passed, 157 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(x_closes_and_z) | test(closing_gives) | test(zoom_shows) | test(the_prefix_shows)'"
+size = 936
+status = "measured"
+test_count = 4
+tests_digest = "250b50344e6c8c5353e44865ae58c1c66a91c0d61c4db8d76831cdfd397a1e2c"
+at = "2026-11-29T21:20:40Z"
+actor = "lognd"
+rev = 1

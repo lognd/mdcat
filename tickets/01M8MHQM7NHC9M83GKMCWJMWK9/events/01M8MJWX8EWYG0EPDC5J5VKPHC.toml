@@ -1,0 +1,27 @@
+kind = "evidence"
+accepts = [2]
+captured_at = "2026-11-29T21:20:39Z"
+digest = "401f0150fb3e434aaf832acf6560c60e41d22d3123669fc32a0f7c599532fd4e"
+exit_code = 0
+head = "1d0d18f5ba8b60bf2c27d0e1bef438675c8bbd5c"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID de621801-e001-43dd-8006-357eb0ae7d2d with nextest profile: default
+    Starting 3 tests across 5 binaries (158 tests skipped)
+        PASS [   0.010s] mdcat::bin/mdcat book::panes::tests::focus_moves_by_direction_cycle_and_position
+        PASS [   0.113s] mdcat::bin/mdcat book::pager::tests::clicking_focuses_a_pane_and_the_wheel_scrolls_the_one_under_it
+        PASS [   0.114s] mdcat::bin/mdcat book::pager::tests::the_focused_pane_has_a_thick_cyan_border_and_a_reversed_title
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.115s] 3 tests run: 3 passed, 158 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(the_focused_pane_has) | test(focus_moves_by) | test(clicking_focuses)'"
+size = 824
+status = "measured"
+test_count = 3
+tests_digest = "027336ce2a001aa8eaacae639459b7f2d2be68eed0671d3507713d4ac8d59d36"
+at = "2026-11-29T21:20:39Z"
+actor = "lognd"
+rev = 1

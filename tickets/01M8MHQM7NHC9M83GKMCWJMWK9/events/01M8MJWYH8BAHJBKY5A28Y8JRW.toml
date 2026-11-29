@@ -1,0 +1,25 @@
+kind = "evidence"
+accepts = [4]
+captured_at = "2026-11-29T21:20:40Z"
+digest = "0754db87ae4e0c4ca76ebeca5f2dbc4248695ddb025987991f093c2ff2c92101"
+exit_code = 0
+head = "1d0d18f5ba8b60bf2c27d0e1bef438675c8bbd5c"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 5bc2cd0a-f0ee-46e6-9fb2-efd14885c28c with nextest profile: default
+    Starting 1 test across 5 binaries (160 tests skipped)
+        PASS [   0.105s] mdcat::bin/mdcat book::pager::tests::clicking_focuses_a_pane_and_the_wheel_scrolls_the_one_under_it
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.106s] 1 test run: 1 passed, 160 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(clicking_focuses_a_pane_and_the_wheel)'"
+size = 592
+status = "measured"
+test_count = 1
+tests_digest = "438e63724f59f2e9c657567e785ec5e4ecf5bd0f94d2b485534a0e750e5df8f0"
+at = "2026-11-29T21:20:40Z"
+actor = "lognd"
+rev = 1
