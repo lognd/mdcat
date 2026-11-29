@@ -2,7 +2,8 @@
 id = "01M8MHQM7NHC9M83GKMCWJMWK9"
 title = "Split the book pager into panes with Ctrl-b keys"
 type = "story"
-category = "in-progress"
+category = "done"
+outcome = "done"
 priority = "high"
 points = 8
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
