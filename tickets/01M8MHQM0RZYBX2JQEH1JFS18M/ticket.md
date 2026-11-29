@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-11-29T21:00:18Z"
-updated = "2026-11-29T21:07:42Z"
+updated = "2026-11-29T21:08:24Z"
 persona = "reader"
 capability = "sideways scrolling over clipped code and tables"
 outcome_text = "I can read all of it without changing document by accident"
@@ -16,7 +16,7 @@ scope = ["src/book/**", "tests/**", "mdcat.1.adoc", "FORK.md", "changelog.d/**",
 
 [[acceptance]]
 text = "Given a document with lines wider than the view, When Right/l or Left/h is pressed, Then the view pans sideways, clamped to the longest line, and never changes document"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given an open book, When n or ] and p or [ are pressed, Then the next or previous document is shown, staying put at either end"
