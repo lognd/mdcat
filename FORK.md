@@ -50,6 +50,9 @@ On a terminal a book opens in a built-in pager:
 | wheel, touchpad | scroll and pan; never changes document |
 | <kbd>m</kbd> | release or capture the mouse (<kbd>Shift</kbd>+drag selects while captured) |
 | <kbd>q</kbd> | quit |
+| <kbd>Ctrl-b</kbd> <kbd>%</kbd> / <kbd>"</kbd> | split the pane side by side / top and bottom |
+| <kbd>Ctrl-b</kbd> arrows / <kbd>o</kbd>, or click | focus another pane |
+| <kbd>Ctrl-b</kbd> <kbd>x</kbd> / <kbd>z</kbd> | close / zoom the focused pane |
 
 Documents fill the width of the terminal unless `--columns` (or `defaults.columns`) caps it.
 

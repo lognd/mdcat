@@ -12,6 +12,8 @@ mod contents;
 mod mouse;
 pub(crate) mod order;
 mod pager;
+mod panes;
+mod view;
 
 pub use order::Book;
 pub use pager::{max_columns, run as page, PagerImages, PagerOptions};

@@ -2,39 +2,47 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-//! The built-in pager of book mode: one document at a time, with n and p moving between
+//! The built-in pager of book mode: one document per pane, with n and p moving between
 //! documents in reading order, Left and Right panning over clipped lines, the wheel scrolling
-//! and panning, and a quiet status line at the bottom.
+//! and panning, Ctrl-b splitting panes as in tmux, and a quiet status line at the bottom.
 
 use std::collections::HashMap;
 use std::io;
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use mdcat::args::ImageProtocolChoice;
 use pulldown_cmark_mdcat::ratatui::{
-    detect_image_picker, ImageMode, ImagePicker, ImageProtocol, MdcatWidget, MdcatWidgetState,
-    RenderOptions, Renderer,
+    detect_image_picker, ImageMode, ImagePicker, ImageProtocol, MdcatWidget, RenderOptions,
+    Renderer,
 };
 use pulldown_cmark_mdcat::resources::ResourceUrlHandler;
 use pulldown_cmark_mdcat::{expand_tabs, strip_frontmatter, Environment, Settings};
 use ratatui::backend::Backend;
 use ratatui::crossterm::event::{
-    self as input, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEvent,
+    self as input, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind,
 };
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Line;
+use ratatui::widgets::{Block, BorderType};
 use ratatui::{Frame, Terminal};
 use tracing::{event, Level};
 
 use super::contents::Contents;
 use super::mouse::{self, Capture, Wheel};
+use super::panes::{self, Command, PaneId, Panes};
+use super::view::View;
 use super::Book;
 
 /// The key hint at the right of the status line.
 const KEY_HINT: &str = "n/p file  Tab contents  q quit";
+
+/// The status line while the pager waits for the key after Ctrl-b.
+const PREFIX_HINT: &str = "Ctrl-b:  % \" split   arrows/o focus   x close   z zoom";
 
 /// Columns one Left or Right pans.
 const PAN_COLUMNS: u16 = 8;
@@ -143,16 +151,8 @@ struct Loaded<'a> {
     renderer: Renderer<'a>,
 }
 
-/// One document of the book with its own scroll position and render cache, kept by path so
-/// that it survives switching the book to another order.
-#[derive(Default)]
-struct Document<'a> {
-    loaded: Option<Loaded<'a>>,
-    state: MdcatWidgetState,
-}
-
-/// The pager over a book: which order and document are open and where each document is
-/// scrolled to.
+/// The pager over a book: which order is open, the documents read so far and the panes
+/// reading them.
 pub(crate) struct Pager<'a> {
     /// The book in each order the reader can switch to; `order` picks the open one.
     books: Vec<Book>,
@@ -162,17 +162,17 @@ pub(crate) struct Pager<'a> {
     render_options: RenderOptions<'a>,
     options: PagerOptions,
     image_picker: Option<ImagePicker>,
-    documents: HashMap<PathBuf, Document<'a>>,
-    /// The index of the open document in the open order.
-    current: usize,
+    /// Every document read so far, shared by the panes.
+    documents: HashMap<PathBuf, Loaded<'a>>,
+    panes: Panes<View>,
     /// The table of contents, while it is open.
     contents: Option<Contents>,
-    /// Rows of document shown by the last draw, for paging and clamping.
-    view_height: u16,
-    /// Columns of document shown by the last draw, for clamping the pan.
-    view_width: u16,
     /// Whether the reader wants the mouse captured.
     mouse: bool,
+    /// Whether Ctrl-b was pressed and the pane command is awaited.
+    prefix: bool,
+    /// Why the last pane command did nothing, until the next key.
+    notice: Option<&'static str>,
 }
 
 impl<'a> Pager<'a> {
@@ -193,6 +193,7 @@ impl<'a> Pager<'a> {
                 Some(picker) => ImageMode::Picker(picker.clone()),
                 None => ImageMode::TextOnly,
             });
+        let panes = Panes::new(View::new(book.chapters[0].path.clone()));
         Pager {
             books: vec![book],
             order: 0,
@@ -201,11 +202,11 @@ impl<'a> Pager<'a> {
             options,
             image_picker,
             documents: HashMap::new(),
-            current: 0,
+            panes,
             contents: None,
-            view_height: 0,
-            view_width: 0,
             mouse: true,
+            prefix: false,
+            notice: None,
         }
     }
 
@@ -214,42 +215,37 @@ impl<'a> Pager<'a> {
         &self.books[self.order]
     }
 
-    /// The path of the open document.
-    fn path(&self) -> &Path {
-        &self.book().chapters[self.current].path
+    /// The focused pane's place in the book.
+    fn view(&self) -> &View {
+        self.panes.focused()
     }
 
-    fn document(&self) -> Option<&Document<'a>> {
-        self.documents.get(self.path())
+    /// The index of the focused pane's document in reading order.
+    fn current(&self) -> usize {
+        self.view().current()
     }
 
-    fn document_mut(&mut self) -> &mut Document<'a> {
-        let path = self.path().to_path_buf();
-        self.documents.entry(path).or_default()
-    }
-
-    /// The scroll offset of the open document.
-    pub(crate) fn scroll(&self) -> u16 {
-        self.document()
-            .map_or(0, |document| document.state.scroll())
-    }
-
-    /// Open the document at `index` in reading order, keeping every document's scroll position.
+    /// Open the document at `index` in reading order in the focused pane, keeping every
+    /// document's scroll position.
     pub(crate) fn open(&mut self, index: usize) {
-        if index < self.book().chapters.len() && index != self.current {
-            event!(
-                target: "mdcat::book",
-                Level::DEBUG,
-                from = self.current,
-                to = index,
-                "Opening {}",
-                self.book().chapters[index].path.display()
-            );
-            self.current = index;
+        if index == self.current() {
+            return;
         }
+        let Some(chapter) = self.books[self.order].chapters.get(index) else {
+            return;
+        };
+        event!(
+            target: "mdcat::book",
+            Level::DEBUG,
+            from = self.panes.focused().current(),
+            to = index,
+            "Opening {}",
+            chapter.path.display()
+        );
+        self.panes.focused_mut().show(index, &chapter.path);
     }
 
-    /// Switch the book to its next order that applies, staying on the open document.
+    /// Switch the book to its next order that applies, every pane staying on its document.
     fn next_order(&mut self) {
         if !self.alternatives_known {
             self.books = self.book().alternatives();
@@ -260,22 +256,72 @@ impl<'a> Pager<'a> {
             event!(target: "mdcat::book", Level::DEBUG, "No other order applies");
             return;
         }
-        let path = self.path().to_path_buf();
         self.order = (self.order + 1) % self.books.len();
-        self.current = self
-            .book()
-            .chapters
-            .iter()
-            .position(|chapter| chapter.path == path)
-            .unwrap_or(0);
+        let chapters = &self.books[self.order].chapters;
+        for view in self.panes.all_mut() {
+            let index = chapters
+                .iter()
+                .position(|chapter| chapter.path == view.path())
+                .unwrap_or(0);
+            view.show(index, &chapters[index].path);
+        }
         event!(
             target: "mdcat::book",
             Level::DEBUG,
             order = ?self.book().order,
-            current = self.current,
+            current = self.current(),
             "Switched order to {}",
             self.book().order_label()
         );
+    }
+
+    /// Handle a key: the prefix, the pane command after it, or an action; returns `false`
+    /// once the reader asked to quit.
+    pub(crate) fn handle_key(&mut self, key: KeyEvent) -> bool {
+        if key.kind != KeyEventKind::Press {
+            return true;
+        }
+        self.notice = None;
+        let action = action_for(key);
+        let prefixed = mem::take(&mut self.prefix);
+        if is_quit_chord(key) {
+            return self.apply(Action::Quit);
+        }
+        if prefixed {
+            if let Some(command) = panes::command_for(key) {
+                self.run_command(command);
+            }
+            return true;
+        }
+        if panes::is_prefix(key) {
+            self.prefix = true;
+            return true;
+        }
+        action.is_none_or(|action| self.apply(action))
+    }
+
+    /// Carry out a pane command; the table of contents must be closed first.
+    fn run_command(&mut self, command: Command) {
+        if self.contents.is_some() {
+            return;
+        }
+        event!(target: "mdcat::book", Level::DEBUG, ?command, "Pane command");
+        match command {
+            Command::Split(split) => {
+                let picker = self.image_picker.as_ref();
+                if !self.panes.split(split, |view| view.duplicate(picker)) {
+                    self.notice = Some("pane too small to split");
+                }
+            }
+            Command::Focus(direction) => self.panes.focus_towards(direction),
+            Command::FocusNext => self.panes.focus_next(),
+            Command::Close => {
+                if !self.panes.close() {
+                    self.notice = Some("the last pane stays open (q quits)");
+                }
+            }
+            Command::Zoom => self.panes.toggle_zoom(),
+        }
     }
 
     /// Apply `action` to the table of contents if it is open, else to the open document;
@@ -320,21 +366,12 @@ impl<'a> Pager<'a> {
     }
 
     fn apply_to_document(&mut self, action: Action) -> bool {
-        let page = self.view_height.saturating_sub(1).max(1);
         match action {
-            Action::NextDocument => self.open(self.current + 1),
-            Action::PreviousDocument => self.open(self.current.saturating_sub(1)),
-            Action::PanRight => self.pan_to(self.column().saturating_add(PAN_COLUMNS)),
-            Action::PanLeft => self.pan_to(self.column().saturating_sub(PAN_COLUMNS)),
-            Action::LineDown => self.scroll_to(self.scroll().saturating_add(1)),
-            Action::LineUp => self.scroll_to(self.scroll().saturating_sub(1)),
-            Action::PageDown => self.scroll_to(self.scroll().saturating_add(page)),
-            Action::PageUp => self.scroll_to(self.scroll().saturating_sub(page)),
-            Action::Top => self.scroll_to(0),
-            Action::Bottom => self.scroll_to(u16::MAX),
+            Action::NextDocument => self.open(self.current() + 1),
+            Action::PreviousDocument => self.open(self.current().saturating_sub(1)),
             Action::ToggleContents => {
                 event!(target: "mdcat::book", Level::DEBUG, "Opening the table of contents");
-                self.contents = Some(Contents::new(self.current, self.book()));
+                self.contents = Some(Contents::new(self.current(), self.book()));
             }
             Action::NextOrder => self.next_order(),
             Action::CloseContents | Action::Confirm | Action::ToggleMouse => {}
@@ -342,17 +379,36 @@ impl<'a> Pager<'a> {
                 event!(target: "mdcat::book", Level::DEBUG, "Quitting the pager");
                 return false;
             }
+            Action::PanRight
+            | Action::PanLeft
+            | Action::LineDown
+            | Action::LineUp
+            | Action::PageDown
+            | Action::PageUp
+            | Action::Top
+            | Action::Bottom => move_within(self.panes.focused_mut(), action),
         }
         true
     }
 
-    /// Scroll or pan for a turn of the wheel, never changing document; returns whether the
-    /// event was one, so that mouse movement alone does not redraw.
+    /// Scroll or pan the pane under the wheel, or focus the pane clicked on, never changing
+    /// document; returns whether anything may need redrawing, so that mouse movement alone
+    /// does not.
     pub(crate) fn handle_mouse(&mut self, mouse: MouseEvent) -> bool {
+        let under = self.panes.pane_at(mouse.column, mouse.row);
+        if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+            return match under {
+                Some(id) if self.contents.is_none() => {
+                    self.panes.focus_on(id);
+                    true
+                }
+                _ => false,
+            };
+        }
         let Some(wheel) = Wheel::from_kind(mouse.kind) else {
             return false;
         };
-        event!(target: "mdcat::book", Level::TRACE, ?wheel, "Wheel");
+        event!(target: "mdcat::book", Level::TRACE, ?wheel, pane = ?under, "Wheel");
         if let Some(contents) = self.contents.as_mut() {
             match wheel {
                 Wheel::Up => contents.move_by(-1),
@@ -361,81 +417,36 @@ impl<'a> Pager<'a> {
             }
             return true;
         }
-        match wheel {
-            Wheel::Up => self.scroll_to(self.scroll().saturating_sub(mouse::WHEEL_LINES)),
-            Wheel::Down => self.scroll_to(self.scroll().saturating_add(mouse::WHEEL_LINES)),
-            Wheel::Left => self.pan_to(self.column().saturating_sub(mouse::WHEEL_COLUMNS)),
-            Wheel::Right => self.pan_to(self.column().saturating_add(mouse::WHEEL_COLUMNS)),
+        let id: PaneId = under.unwrap_or(self.panes.focus());
+        if let Some(view) = self.panes.get_mut(id) {
+            turn(view, wheel);
         }
         true
     }
 
-    /// Scroll the open document to `scroll`, clamped so that its last line stays at the bottom.
-    fn scroll_to(&mut self, scroll: u16) {
-        let max = self.max_scroll();
-        self.document_mut().state.set_scroll(scroll.min(max));
-    }
-
-    /// The largest useful scroll offset of the open document, as of the last draw.
-    fn max_scroll(&self) -> u16 {
-        let lines = self
-            .document()
-            .map_or(0, |document| document.state.total_lines());
-        u16::try_from(lines)
-            .unwrap_or(u16::MAX)
-            .saturating_sub(self.view_height)
-    }
-
-    /// The horizontal offset of the open document.
-    pub(crate) fn column(&self) -> u16 {
-        self.document()
-            .map_or(0, |document| document.state.column())
-    }
-
-    /// Pan the open document to `column`, clamped so that its widest line ends at the right.
-    fn pan_to(&mut self, column: u16) {
-        let column = column.min(self.max_column());
-        event!(target: "mdcat::book", Level::TRACE, column, "Panning");
-        self.document_mut().state.set_column(column);
-    }
-
-    /// The largest useful horizontal offset of the open document, as of the last draw; 0 when
-    /// no line is clipped.
-    fn max_column(&self) -> u16 {
-        let widest = self
-            .document()
-            .map_or(0, |document| document.state.widest_line());
-        u16::try_from(widest)
-            .unwrap_or(u16::MAX)
-            .saturating_sub(self.view_width)
-    }
-
-    /// How far down the open document the view is: a percent, or `(END)` once its last line is
+    /// How far down its document the focused pane is: a percent, or `(END)` once its last line is
     /// visible, followed by the title of the document Right opens next, if any.
     fn progress(&self) -> String {
-        let max = self.max_scroll();
-        if self.scroll() < max {
-            let percent = u32::from(self.scroll()) * 100 / u32::from(max);
+        let view = self.view();
+        let max = view.max_scroll();
+        if view.scroll() < max {
+            let percent = u32::from(view.scroll()) * 100 / u32::from(max);
             return format!("{percent}%");
         }
-        match self.book().chapters.get(self.current + 1) {
+        match self.book().chapters.get(view.current() + 1) {
             Some(next) => format!("(END) -> {}", next.title),
             None => "(END)".to_string(),
         }
     }
 
-    /// Read the open document unless it was read already.
+    /// Read the document at `path` unless it was read already.
     ///
     /// A document that cannot be read shows the error in its place, so the rest of the book
     /// stays readable.
-    fn load(&mut self) {
-        if self
-            .document()
-            .is_some_and(|document| document.loaded.is_some())
-        {
+    fn load(&mut self, path: &Path) {
+        if self.documents.contains_key(path) {
             return;
         }
-        let path = self.path().to_path_buf();
         let source = mdcat::read_input(path.to_string_lossy()).and_then(|(base_dir, input)| {
             let input = strip_frontmatter(&input);
             let markdown = match self.options.tabs {
@@ -466,12 +477,8 @@ impl<'a> Pager<'a> {
             }
         };
         let renderer = Renderer::new(self.render_options.clone().environment(environment));
-        let image_picker = self.image_picker.clone();
-        let document = self.document_mut();
-        if let Some(picker) = image_picker {
-            document.state.set_image_picker(picker);
-        }
-        document.loaded = Some(Loaded { markdown, renderer });
+        self.documents
+            .insert(path.to_path_buf(), Loaded { markdown, renderer });
     }
 
     /// The area to render the open document into: below the margin, at most `max_columns` wide.
@@ -488,58 +495,111 @@ impl<'a> Pager<'a> {
         }
     }
 
-    /// Draw the open document and the status line.
+    /// Draw the panes and the status line.
     pub(crate) fn draw(&mut self, frame: &mut Frame<'_>) {
         let [body, status] =
             Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
-        let content = self.content_area(body);
-        self.view_height = content.height;
-        self.view_width = content.width;
-        self.load();
-        self.render_document(frame, content);
-        // A resize or a re-render at a new width can leave the scroll or pan past the end.
-        if self.scroll() > self.max_scroll() || self.column() > self.max_column() {
-            self.scroll_to(self.scroll());
-            self.pan_to(self.column());
-            self.render_document(frame, content);
+        let panes = self.panes.layout(body);
+        // A pane on its own, whether the only one or zoomed, needs no border.
+        let bordered = panes.len() > 1;
+        for (id, area) in panes {
+            let inner = if bordered {
+                let block = self.pane_block(id);
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                inner
+            } else {
+                area
+            };
+            self.draw_pane(frame, id, self.content_area(inner));
         }
         frame.render_widget(self.status_line(status.width), status);
+        let current = self.current();
         if let Some(contents) = self.contents.as_mut() {
-            contents.render(
-                &self.books[self.order],
-                self.current,
-                body,
-                frame.buffer_mut(),
-            );
+            contents.render(&self.books[self.order], current, body, frame.buffer_mut());
         }
     }
 
-    fn render_document(&mut self, frame: &mut Frame<'_>, area: Rect) {
-        let path = self.path().to_path_buf();
-        let Some(document) = self.documents.get_mut(&path) else {
+    /// The border of the pane `id`, titled with its document; the focused one stands out.
+    fn pane_block(&mut self, id: PaneId) -> Block<'static> {
+        let focused = id == self.panes.focus();
+        let chapters = &self.books[self.order].chapters;
+        let title = self.panes.get_mut(id).map_or_else(String::new, |view| {
+            let current = view.current();
+            format!(
+                " {}  {}/{} ",
+                chapters[current].title,
+                current + 1,
+                chapters.len()
+            )
+        });
+        if focused {
+            let style = Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD);
+            Block::bordered()
+                .border_type(BorderType::Thick)
+                .border_style(style)
+                .title(Line::styled(title, style.add_modifier(Modifier::REVERSED)))
+        } else {
+            let style = Style::new().add_modifier(Modifier::DIM);
+            Block::bordered()
+                .border_style(style)
+                .title(Line::styled(title, style))
+        }
+    }
+
+    /// Draw the document of the pane `id` into `area`.
+    fn draw_pane(&mut self, frame: &mut Frame<'_>, id: PaneId, area: Rect) {
+        let Some(view) = self.panes.get_mut(id) else {
             return;
         };
-        if let Some(loaded) = &document.loaded {
-            let widget =
-                MdcatWidget::with_renderer(loaded.markdown.as_str(), loaded.renderer.clone());
-            frame.render_stateful_widget(widget, area, &mut document.state);
+        view.resize(area.width, area.height);
+        let path = view.path().to_path_buf();
+        self.load(&path);
+        let (Some(view), Some(loaded)) = (self.panes.get_mut(id), self.documents.get(&path)) else {
+            return;
+        };
+        render_document(frame, area, view, loaded, self.image_picker.as_ref());
+        // A resize or a re-render at a new width can leave the scroll or pan past the end.
+        if view.scroll() > view.max_scroll() || view.column() > view.max_column() {
+            view.scroll_to(view.scroll());
+            view.pan_to(view.column());
+            render_document(frame, area, view, loaded, self.image_picker.as_ref());
         }
     }
 
-    /// The status line: title, position, the pan offset if any line is clipped, whether the
-    /// mouse is released, order source and progress, then the key hint.
+    /// The status line: while a pane command is awaited or was refused, that; else the focused
+    /// pane's title, position, pan offset if any line is clipped, whether it is zoomed and the
+    /// mouse released, order source and progress, then the key hint.
     fn status_line(&self, width: u16) -> Line<'static> {
+        if self.prefix {
+            return Line::styled(
+                format!(" {PREFIX_HINT}"),
+                Style::new().add_modifier(Modifier::BOLD),
+            );
+        }
+        if let Some(notice) = self.notice {
+            return Line::styled(
+                format!(" {notice}"),
+                Style::new().add_modifier(Modifier::BOLD),
+            );
+        }
         let book = self.book();
-        let chapter = &book.chapters[self.current];
-        let pan = match self.max_column() {
+        let view = self.view();
+        let chapter = &book.chapters[view.current()];
+        let pan = match view.max_column() {
             0 => String::new(),
-            max => format!("   col {}/{max}", self.column()),
+            max => format!("   col {}/{max}", view.column()),
+        };
+        let zoomed = if self.panes.is_zoomed() {
+            "   zoomed"
+        } else {
+            ""
         };
         let released = if self.mouse { "" } else { "   mouse off" };
         let left = format!(
-            " {}   {}/{}{pan}{released}   {}   {}",
+            " {}   {}/{}{pan}{zoomed}{released}   {}   {}",
             chapter.title,
-            self.current + 1,
+            view.current() + 1,
             book.chapters.len(),
             book.order_label(),
             self.progress()
@@ -582,7 +642,7 @@ impl<'a> Pager<'a> {
         loop {
             match input::read().context("Failed to read terminal input")? {
                 Event::Key(key) => {
-                    return Ok(action_for(key).is_none_or(|action| self.apply(action)));
+                    return Ok(self.handle_key(key));
                 }
                 Event::Mouse(mouse) => scrolled |= self.handle_mouse(mouse),
                 Event::Resize(columns, rows) => {
@@ -596,6 +656,55 @@ impl<'a> Pager<'a> {
             }
         }
     }
+}
+
+/// Whether `key` is Ctrl-C, which quits even after the pane prefix.
+fn is_quit_chord(key: KeyEvent) -> bool {
+    key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL)
+}
+
+/// Scroll or pan `view` as the key `action` asks.
+fn move_within(view: &mut View, action: Action) {
+    match action {
+        Action::PanRight => view.pan_to(view.column().saturating_add(PAN_COLUMNS)),
+        Action::PanLeft => view.pan_to(view.column().saturating_sub(PAN_COLUMNS)),
+        Action::LineDown => view.scroll_to(view.scroll().saturating_add(1)),
+        Action::LineUp => view.scroll_to(view.scroll().saturating_sub(1)),
+        Action::PageDown => view.scroll_to(view.scroll().saturating_add(view.page())),
+        Action::PageUp => view.scroll_to(view.scroll().saturating_sub(view.page())),
+        Action::Top => view.scroll_to(0),
+        Action::Bottom => view.scroll_to(u16::MAX),
+        Action::NextDocument
+        | Action::PreviousDocument
+        | Action::ToggleContents
+        | Action::CloseContents
+        | Action::Confirm
+        | Action::NextOrder
+        | Action::ToggleMouse
+        | Action::Quit => {}
+    }
+}
+
+/// Scroll or pan `view` by one notch of the wheel.
+fn turn(view: &mut View, wheel: Wheel) {
+    match wheel {
+        Wheel::Up => view.scroll_to(view.scroll().saturating_sub(mouse::WHEEL_LINES)),
+        Wheel::Down => view.scroll_to(view.scroll().saturating_add(mouse::WHEEL_LINES)),
+        Wheel::Left => view.pan_to(view.column().saturating_sub(mouse::WHEEL_COLUMNS)),
+        Wheel::Right => view.pan_to(view.column().saturating_add(mouse::WHEEL_COLUMNS)),
+    }
+}
+
+/// Render the open document of `view` where it is scrolled to.
+fn render_document(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    view: &mut View,
+    loaded: &Loaded<'_>,
+    picker: Option<&ImagePicker>,
+) {
+    let widget = MdcatWidget::with_renderer(loaded.markdown.as_str(), loaded.renderer.clone());
+    frame.render_stateful_widget(widget, area, view.state_for_render(picker));
 }
 
 /// Find an image protocol for `images`, probing the terminal; `None` means text only.
@@ -794,15 +903,15 @@ mod tests {
         with_pager(|pager| {
             draw(pager, 60, 10);
             assert!(pager.apply(Action::PreviousDocument));
-            assert_eq!(pager.current, 0);
+            assert_eq!(pager.current(), 0);
             pager.apply(Action::NextDocument);
-            assert_eq!(pager.current, 1);
+            assert_eq!(pager.current(), 1);
             assert!(screen(&draw(pager, 60, 10)).contains("Second chapter"));
             pager.apply(Action::NextDocument);
             pager.apply(Action::NextDocument);
-            assert_eq!(pager.current, 1);
+            assert_eq!(pager.current(), 1);
             pager.apply(Action::PreviousDocument);
-            assert_eq!(pager.current, 0);
+            assert_eq!(pager.current(), 0);
             assert!(!pager.apply(Action::Quit));
         });
     }
@@ -813,27 +922,27 @@ mod tests {
             draw(pager, 60, 10);
             let view = 9;
             pager.apply(Action::LineDown);
-            assert_eq!(pager.scroll(), 1);
+            assert_eq!(pager.view().scroll(), 1);
             pager.apply(Action::LineUp);
             pager.apply(Action::LineUp);
-            assert_eq!(pager.scroll(), 0);
+            assert_eq!(pager.view().scroll(), 0);
             pager.apply(Action::PageDown);
-            assert_eq!(pager.scroll(), view - 1);
+            assert_eq!(pager.view().scroll(), view - 1);
             pager.apply(Action::PageUp);
-            assert_eq!(pager.scroll(), 0);
+            assert_eq!(pager.view().scroll(), 0);
             pager.apply(Action::Bottom);
-            let bottom = pager.scroll();
+            let bottom = pager.view().scroll();
             assert!(bottom > view, "the fixture is longer than two pages");
             pager.apply(Action::LineDown);
             pager.apply(Action::PageDown);
-            assert_eq!(pager.scroll(), bottom);
+            assert_eq!(pager.view().scroll(), bottom);
             let screen = screen(&draw(pager, 60, 10));
             assert!(
                 screen.contains("Last line of the first chapter"),
                 "{screen}"
             );
             pager.apply(Action::Top);
-            assert_eq!(pager.scroll(), 0);
+            assert_eq!(pager.view().scroll(), 0);
         });
     }
 
@@ -843,14 +952,14 @@ mod tests {
             let before = screen(&draw(pager, 40, 10));
             assert!(!before.contains("END_OF_WIDE_LINE"), "{before}");
             pager.apply(Action::PanLeft);
-            assert_eq!(pager.column(), 0);
+            assert_eq!(pager.view().column(), 0);
             for _ in 0..40 {
                 pager.apply(Action::PanRight);
             }
-            assert_eq!(pager.current, 0);
-            let panned = pager.column();
+            assert_eq!(pager.current(), 0);
+            let panned = pager.view().column();
             assert!(panned > 0);
-            assert_eq!(panned, pager.max_column());
+            assert_eq!(panned, pager.view().max_column());
             let buffer = draw(pager, 40, 10);
             assert!(
                 screen(&buffer).contains("END_OF_WIDE_LINE"),
@@ -865,12 +974,12 @@ mod tests {
             pager.apply(Action::NextDocument);
             draw(pager, 40, 10);
             pager.apply(Action::PanRight);
-            assert_eq!((pager.current, pager.column()), (1, 0));
+            assert_eq!((pager.current(), pager.view().column()), (1, 0));
             pager.apply(Action::PreviousDocument);
-            assert_eq!(pager.column(), panned);
+            assert_eq!(pager.view().column(), panned);
             // A wide enough terminal clips nothing, so the pan goes back to the left.
             let status = row(&draw(pager, 200, 10), 9);
-            assert_eq!(pager.column(), 0);
+            assert_eq!(pager.view().column(), 0);
             assert!(!status.contains("col "), "{status:?}");
         });
     }
@@ -889,13 +998,13 @@ mod tests {
         with_pager(|pager| {
             draw(pager, 60, 10);
             assert!(pager.handle_mouse(wheel(MouseEventKind::ScrollDown)));
-            assert_eq!(pager.scroll(), mouse::WHEEL_LINES);
+            assert_eq!(pager.view().scroll(), mouse::WHEEL_LINES);
             pager.handle_mouse(wheel(MouseEventKind::ScrollRight));
             pager.handle_mouse(wheel(MouseEventKind::ScrollLeft));
-            assert_eq!((pager.current, pager.column()), (0, 0));
+            assert_eq!((pager.current(), pager.view().column()), (0, 0));
             pager.handle_mouse(wheel(MouseEventKind::ScrollUp));
             pager.handle_mouse(wheel(MouseEventKind::ScrollUp));
-            assert_eq!((pager.current, pager.scroll()), (0, 0));
+            assert_eq!((pager.current(), pager.view().scroll()), (0, 0));
             assert!(!pager.handle_mouse(wheel(MouseEventKind::Moved)));
         });
     }
@@ -905,15 +1014,18 @@ mod tests {
         with_pager_on("wide", |pager| {
             draw(pager, 40, 10);
             pager.handle_mouse(wheel(MouseEventKind::ScrollRight));
-            assert_eq!(pager.column(), mouse::WHEEL_COLUMNS);
+            assert_eq!(pager.view().column(), mouse::WHEEL_COLUMNS);
             for _ in 0..100 {
                 pager.handle_mouse(wheel(MouseEventKind::ScrollRight));
             }
-            assert_eq!((pager.current, pager.column()), (0, pager.max_column()));
+            assert_eq!(
+                (pager.current(), pager.view().column()),
+                (0, pager.view().max_column())
+            );
             for _ in 0..100 {
                 pager.handle_mouse(wheel(MouseEventKind::ScrollLeft));
             }
-            assert_eq!((pager.current, pager.column()), (0, 0));
+            assert_eq!((pager.current(), pager.view().column()), (0, 0));
         });
     }
 
@@ -924,7 +1036,7 @@ mod tests {
             pager.apply(Action::ToggleContents);
             pager.handle_mouse(wheel(MouseEventKind::ScrollDown));
             pager.apply(Action::Confirm);
-            assert_eq!((pager.current, pager.scroll()), (1, 0));
+            assert_eq!((pager.current(), pager.view().scroll()), (1, 0));
         });
     }
 
@@ -943,21 +1055,164 @@ mod tests {
         });
     }
 
+    /// Press Ctrl-b and then `code`.
+    fn command(pager: &mut Pager<'_>, code: KeyCode) {
+        let prefix = KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL);
+        assert!(pager.handle_key(prefix));
+        assert!(pager.handle_key(press(code)));
+    }
+
+    #[test]
+    fn ctrl_b_splits_panes_which_keep_their_own_document_and_scroll() {
+        with_pager(|pager| {
+            draw(pager, 80, 20);
+            pager.apply(Action::PageDown);
+            let before = pager.view().scroll();
+            command(pager, KeyCode::Char('%'));
+            assert_eq!(pager.panes.count(), 2);
+            draw(pager, 80, 20);
+            assert_eq!((pager.current(), pager.view().scroll()), (0, before));
+            pager.apply(Action::NextDocument);
+            draw(pager, 80, 20);
+            pager.apply(Action::LineDown);
+            command(pager, KeyCode::Left);
+            assert_eq!((pager.current(), pager.view().scroll()), (0, before));
+            let shown = screen(&draw(pager, 80, 20));
+            assert!(shown.contains("First chapter  1/2"), "{shown}");
+            assert!(shown.contains("Second chapter  2/2"), "{shown}");
+            command(pager, KeyCode::Right);
+            assert_eq!((pager.current(), pager.view().scroll()), (1, 1));
+            command(pager, KeyCode::Char('"'));
+            assert_eq!(pager.panes.count(), 3);
+            draw(pager, 80, 20);
+            assert_eq!((pager.current(), pager.view().scroll()), (1, 1));
+        });
+    }
+
+    #[test]
+    fn the_focused_pane_has_a_thick_cyan_border_and_a_reversed_title() {
+        with_pager(|pager| {
+            let single = screen(&draw(pager, 80, 12));
+            assert!(
+                !single.contains(['\u{2502}', '\u{2503}']),
+                "one pane has no border:\n{single}"
+            );
+            command(pager, KeyCode::Char('%'));
+            for focused in [40, 0] {
+                let buffer = draw(pager, 80, 12);
+                for x in [0, 40] {
+                    let corner = &buffer[(x, 0)];
+                    let title = &buffer[(x + 2, 0)];
+                    if x == focused {
+                        assert_eq!(corner.symbol(), "\u{250f}", "{}", screen(&buffer));
+                        assert_eq!(corner.fg, Color::Cyan);
+                        assert!(title.modifier.contains(Modifier::REVERSED));
+                    } else {
+                        assert_eq!(corner.symbol(), "\u{250c}", "{}", screen(&buffer));
+                        assert!(corner.modifier.contains(Modifier::DIM));
+                        assert!(!title.modifier.contains(Modifier::REVERSED));
+                    }
+                }
+                command(pager, KeyCode::Char('o'));
+            }
+        });
+    }
+
+    #[test]
+    fn clicking_focuses_a_pane_and_the_wheel_scrolls_the_one_under_it() {
+        with_pager(|pager| {
+            draw(pager, 80, 12);
+            command(pager, KeyCode::Char('%'));
+            draw(pager, 80, 12);
+            let at = |kind, column| MouseEvent {
+                column,
+                row: 3,
+                ..wheel(kind)
+            };
+            pager.handle_mouse(at(MouseEventKind::ScrollDown, 5));
+            assert_eq!(pager.view().scroll(), 0, "the focused pane stayed");
+            assert!(pager.handle_mouse(at(MouseEventKind::Down(MouseButton::Left), 5)));
+            assert_eq!(pager.view().scroll(), mouse::WHEEL_LINES);
+            pager.handle_key(press(KeyCode::Down));
+            assert_eq!(pager.view().scroll(), mouse::WHEEL_LINES + 1);
+            pager.handle_mouse(at(MouseEventKind::Down(MouseButton::Left), 75));
+            assert_eq!(pager.view().scroll(), 0, "keys moved only the left pane");
+        });
+    }
+
+    #[test]
+    fn x_closes_and_z_zooms_but_the_last_pane_stays() {
+        with_pager(|pager| {
+            draw(pager, 80, 12);
+            command(pager, KeyCode::Char('%'));
+            pager.apply(Action::NextDocument);
+            command(pager, KeyCode::Char('z'));
+            let buffer = draw(pager, 80, 12);
+            let shown = screen(&buffer);
+            assert!(!shown.contains("First chapter"), "{shown}");
+            assert!(row(&buffer, 11).contains("zoomed"), "{shown}");
+            command(pager, KeyCode::Char('z'));
+            assert!(screen(&draw(pager, 80, 12)).contains("First chapter"));
+            command(pager, KeyCode::Char('x'));
+            assert_eq!((pager.panes.count(), pager.current()), (1, 0));
+            command(pager, KeyCode::Char('x'));
+            assert_eq!(pager.panes.count(), 1);
+            let status = row(&draw(pager, 80, 12), 11);
+            assert!(status.contains("last pane stays open"), "{status:?}");
+            pager.handle_key(press(KeyCode::Down));
+            let status = row(&draw(pager, 80, 12), 11);
+            assert!(status.contains("First chapter"), "{status:?}");
+        });
+    }
+
+    #[test]
+    fn the_prefix_shows_the_commands_and_swallows_only_the_next_key() {
+        with_pager(|pager| {
+            draw(pager, 80, 12);
+            let prefix = KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL);
+            pager.handle_key(prefix);
+            let status = row(&draw(pager, 80, 12), 11);
+            assert!(status.contains("% \" split"), "{status:?}");
+            assert!(pager.handle_key(press(KeyCode::Char('q'))), "not a quit");
+            assert!(!pager.handle_key(press(KeyCode::Char('q'))));
+            pager.handle_key(prefix);
+            assert!(!pager.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)));
+        });
+    }
+
+    #[test]
+    fn a_small_terminal_refuses_to_split_and_survives_shrinking() {
+        with_pager(|pager| {
+            draw(pager, 30, 8);
+            command(pager, KeyCode::Char('%'));
+            assert_eq!(pager.panes.count(), 1);
+            let status = row(&draw(pager, 30, 8), 7);
+            assert!(status.contains("too small"), "{status:?}");
+            draw(pager, 80, 30);
+            command(pager, KeyCode::Char('%'));
+            command(pager, KeyCode::Char('"'));
+            assert_eq!(pager.panes.count(), 3);
+            for (width, height) in [(5, 3), (1, 1), (80, 30)] {
+                draw(pager, width, height);
+            }
+        });
+    }
+
     #[test]
     fn each_document_keeps_its_scroll_position() {
         with_pager(|pager| {
             draw(pager, 60, 10);
             pager.apply(Action::PageDown);
-            let first = pager.scroll();
+            let first = pager.view().scroll();
             assert!(first > 0);
             pager.apply(Action::NextDocument);
             draw(pager, 60, 10);
-            assert_eq!(pager.scroll(), 0);
+            assert_eq!(pager.view().scroll(), 0);
             pager.apply(Action::LineDown);
             pager.apply(Action::PreviousDocument);
-            assert_eq!(pager.scroll(), first);
+            assert_eq!(pager.view().scroll(), first);
             pager.apply(Action::NextDocument);
-            assert_eq!(pager.scroll(), 1);
+            assert_eq!(pager.view().scroll(), 1);
         });
     }
 
@@ -1029,9 +1284,9 @@ mod tests {
             let narrow = screen(&draw(pager, 30, 10));
             assert_ne!(wide, narrow);
             pager.apply(Action::Bottom);
-            let bottom_narrow = pager.scroll();
+            let bottom_narrow = pager.view().scroll();
             draw(pager, 80, 40);
-            assert!(pager.scroll() < bottom_narrow);
+            assert!(pager.view().scroll() < bottom_narrow);
         });
     }
 
@@ -1110,21 +1365,21 @@ mod tests {
         with_pager(|pager| {
             draw(pager, 60, 10);
             pager.apply(Action::PageDown);
-            let scroll = pager.scroll();
+            let scroll = pager.view().scroll();
             pager.apply(Action::ToggleContents);
             pager.apply(Action::LineDown);
             // Changing document does nothing while the contents are open.
             pager.apply(Action::PreviousDocument);
             pager.apply(Action::Confirm);
             assert!(!pager.contents.is_some());
-            assert_eq!(pager.current, 1);
+            assert_eq!(pager.current(), 1);
             let shown = screen(&draw(pager, 60, 10));
             assert!(!shown.contains("Contents"), "{shown}");
             pager.apply(Action::ToggleContents);
             pager.apply(Action::Top);
             pager.apply(Action::Confirm);
-            assert_eq!(pager.current, 0);
-            assert_eq!(pager.scroll(), scroll);
+            assert_eq!(pager.current(), 0);
+            assert_eq!(pager.view().scroll(), scroll);
         });
     }
 
@@ -1137,8 +1392,8 @@ mod tests {
                 pager.apply(Action::Bottom);
                 pager.apply(close);
                 assert!(!pager.contents.is_some());
-                assert_eq!(pager.current, 0);
-                assert_eq!(pager.scroll(), 0);
+                assert_eq!(pager.current(), 0);
+                assert_eq!(pager.view().scroll(), 0);
                 let shown = screen(&draw(pager, 60, 10));
                 assert!(!shown.contains("Contents"), "{shown}");
             });
@@ -1154,7 +1409,7 @@ mod tests {
         pager.apply(Action::NextDocument);
         draw(&mut pager, 30, 4);
         pager.apply(Action::LineDown);
-        assert_eq!(pager.path().file_name().unwrap(), "goals.md");
+        assert_eq!(pager.view().path().file_name().unwrap(), "goals.md");
         let status = row(&draw(&mut pager, 120, 4), 3);
         assert!(
             status.contains("2/10   README.md, by path +3 unlisted"),
@@ -1162,16 +1417,16 @@ mod tests {
         );
 
         pager.apply(Action::NextOrder);
-        assert_eq!(pager.path().file_name().unwrap(), "goals.md");
-        assert_eq!(pager.current, 4);
+        assert_eq!(pager.view().path().file_name().unwrap(), "goals.md");
+        assert_eq!(pager.current(), 4);
         let status = row(&draw(&mut pager, 120, 4), 3);
         assert!(status.contains("5/10   README + by path"), "{status:?}");
 
         pager.apply(Action::NextOrder);
-        assert_eq!(pager.current, 1);
+        assert_eq!(pager.current(), 1);
         assert_eq!(pager.book().order, BookOrder::Auto);
         draw(&mut pager, 30, 4);
-        assert_eq!(pager.scroll(), 1);
+        assert_eq!(pager.view().scroll(), 1);
     }
 
     #[test]
@@ -1179,12 +1434,12 @@ mod tests {
         with_pager(|pager| {
             pager.apply(Action::NextDocument);
             pager.apply(Action::NextOrder);
-            assert_eq!(pager.current, 1);
+            assert_eq!(pager.current(), 1);
             assert_eq!(pager.books.len(), 1);
             pager.apply(Action::ToggleContents);
             pager.apply(Action::NextOrder);
             assert!(pager.contents.is_some());
-            assert_eq!(pager.current, 1);
+            assert_eq!(pager.current(), 1);
         });
     }
 

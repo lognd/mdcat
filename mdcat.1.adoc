@@ -87,7 +87,7 @@ mdcat collects every `.md` file below the directory, honouring `.gitignore` the 
 
 A document only appears once, where it is first placed.
 
-On a terminal the book opens in mdcat's built-in pager, one document at a time; `--paginate`, `$MDCAT_PAGER` and `$PAGER` do not apply.
+On a terminal the book opens in mdcat's built-in pager, one document per pane; `--paginate`, `$MDCAT_PAGER` and `$PAGER` do not apply.
 The pager renders documents at the full width of the terminal, or at most as wide as `--columns` asks, re-renders them when the terminal is resized, and draws inline images if the terminal supports the kitty, iTerm2 or Sixel graphics protocol (or the one `--image-protocol` names; `none` shows images as text).
 Each document keeps its vertical and sideways position while you move back and forth.
 A quiet status line at the bottom shows the document's title, its position in the book (for example `3/17`), where the reading order came from (`README + by path`, or the sources used, such as `by path, guide/SUMMARY.md`, and how many documents an index left out, like `design/README.md +1 unlisted`), how far down the document you are (`(END)` once its last line is visible, followed by the title of the next document if there is one), and a key hint.
@@ -108,6 +108,21 @@ kbd:[q], kbd:[Ctrl+C]:: Quit.
 
 The pager captures the mouse, so that the wheel and touchpad gestures scroll and pan the document, or move the selection in the table of contents; they never change the document.
 While the mouse is captured most terminals only select text with kbd:[Shift] held; kbd:[m] releases it for ordinary selection.
+
+The pager can be split into panes with tmux's keys, to read several places side by side.
+Each pane has its own document and positions; a new pane starts where the focused one is.
+The keys above apply to the focused pane, which has a thick coloured border and a highlighted title; the status line describes it.
+After the prefix kbd:[Ctrl+B] (press it twice inside tmux, which uses the same one) the status line lists these keys:
+
+kbd:[%]:: Split the focused pane side by side.
+kbd:["]:: Split the focused pane top and bottom.
+kbd:[Left], kbd:[Right], kbd:[Up], kbd:[Down]:: Focus the pane in that direction.
+kbd:[o]:: Focus the next pane.
+kbd:[x]:: Close the focused pane; the last pane stays open.
+kbd:[z]:: Show the focused pane alone, or all panes again.
+
+Clicking a pane focuses it, and the wheel scrolls the pane under the pointer.
+A pane is not split if either half would be smaller than 20 columns by 5 rows.
 
 The table of contents lists every document in reading order, indented by its nesting in `SUMMARY.md` (or its directory below the book), with the current document in bold and selected.
 Documents an index document left out are listed under an _Unlisted_ heading, which the selection skips.
