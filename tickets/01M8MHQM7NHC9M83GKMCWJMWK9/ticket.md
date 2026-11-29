@@ -8,7 +8,7 @@ points = 8
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-11-29T21:00:18Z"
-updated = "2026-11-29T21:20:38Z"
+updated = "2026-11-29T21:20:39Z"
 persona = "reader"
 capability = "several documents side by side"
 outcome_text = "I can compare them without leaving the pager"
@@ -20,7 +20,7 @@ bound = true
 
 [[acceptance]]
 text = "Given several panes, When Ctrl-b then an arrow or o is pressed, or a pane is clicked, Then focus moves and the focused pane is marked by a highlighted border and title"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given several panes, When Ctrl-b then x or z is pressed, Then the focused pane closes or toggles zoom, and the last pane cannot be closed"
