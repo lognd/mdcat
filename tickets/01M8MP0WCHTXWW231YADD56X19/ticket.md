@@ -2,7 +2,8 @@
 id = "01M8MP0WCHTXWW231YADD56X19"
 title = "Update url to 2.5.9 for RUSTSEC-2026-0592"
 type = "security"
-category = "in-progress"
+category = "done"
+outcome = "done"
 priority = "medium"
 points = 1
 reporter = "lognd"
