@@ -1,0 +1,15 @@
+kind = "create"
+title = "Capture the mouse so swipes scroll and never change document"
+type = "story"
+category = "todo"
+priority = "high"
+points = 3
+parent = "01M40SN4N73X0X52REQ2V7JZCX"
+persona = "reader"
+capability = "touchpad and wheel scrolling in the pager"
+outcome_text = "an imperfect swipe only scrolls"
+scope = ["src/book/**", "tests/**", "mdcat.1.adoc", "FORK.md", "changelog.d/**"]
+acceptance = ["Given mouse capture, When the wheel or touchpad scrolls vertically or horizontally, Then the view scrolls or pans and the document does not change", "Given the pager, When m is pressed, Then mouse capture toggles off or on and the status line says when it is off", "Given the pager exits or panics, When the terminal is restored, Then mouse capture is disabled"]
+at = "2026-11-29T21:00:18Z"
+actor = "lognd"
+rev = 1
