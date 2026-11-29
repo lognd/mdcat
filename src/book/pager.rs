@@ -623,7 +623,7 @@ mod tests {
 
     fn options() -> PagerOptions {
         PagerOptions {
-            max_columns: 80,
+            max_columns: u16::MAX,
             margin: false,
             tabs: None,
             images: PagerImages::Off,
