@@ -1,0 +1,195 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-11-29T22:19:44Z"
+digest = "09a0fa7809751678af73a97a036303744a0051d9f385ea0cde4788b675948138"
+exit_code = 0
+head = "4c407a68cdbe927e7ee6c99724d0deeff96e72f8"
+inline = '''
+   Compiling rustix v1.1.6
+   Compiling syntect v5.3.0
+   Compiling two-face v0.5.2+bat-0.26.1
+   Compiling crossterm v0.29.0
+   Compiling gethostname v1.1.0
+   Compiling ratatui-crossterm v0.1.2
+   Compiling ratatui v0.30.2
+   Compiling ratatui-image v11.1.0
+   Compiling pulldown-cmark-mdcat v2.20.2+lognd (<worktree>/pulldown-cmark-mdcat)
+   Compiling mdcat v2.20.2+lognd (<worktree>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.89s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID d730ba8f-010f-4064-a7e6-871a07129c4b with nextest profile: default
+    Starting 161 tests across 5 binaries
+        PASS [   0.009s] mdcat config::tests::applies_modifiers_and_colors
+        PASS [   0.009s] mdcat config::tests::defaults_default_to_none
+        PASS [   0.010s] mdcat config::tests::overrides_alert_label_text
+        PASS [   0.010s] mdcat config::tests::rejects_invalid_color
+        PASS [   0.011s] mdcat config::tests::h1_without_text_leaves_marker_at_default
+        PASS [   0.011s] mdcat config::tests::overrides_heading_marker_text
+        PASS [   0.011s] mdcat config::tests::overrides_h1_marker_text
+        PASS [   0.012s] mdcat config::tests::h1_override_keeps_prefix_background_in_sync
+        PASS [   0.011s] mdcat config::tests::parses_full_config_and_applies_overrides
+        PASS [   0.015s] mdcat args::tests::verify_app
+        PASS [   0.014s] mdcat config::tests::rejects_unknown_modifier
+        PASS [   0.015s] mdcat config::tests::parses_hex_and_ansi_colors
+        PASS [   0.008s] mdcat stream::tests::code_block_does_not_open_html_block
+        PASS [   0.008s] mdcat stream::tests::blank_line_after_opening_delimiter_ends_frontmatter
+        PASS [   0.009s] mdcat config::tests::resolves_palette_indirection
+        PASS [   0.010s] mdcat config::tests::rejects_unknown_style_name
+        PASS [   0.009s] mdcat stream::tests::blank_line_ends_block
+        PASS [   0.010s] mdcat config::tests::style_without_text_leaves_marker_at_default
+        PASS [   0.010s] mdcat config::tests::unknown_toml_field_is_rejected
+        PASS [   0.009s] mdcat stream::tests::empty_input_has_no_blocks
+        PASS [   0.015s] mdcat stream::tests::backticks_in_info_string_do_not_open_code_block
+        PASS [   0.011s] mdcat stream::tests::fences_continue_after_frontmatter_ends
+        PASS [   0.009s] mdcat stream::tests::frontmatter_only_opens_on_first_line
+        PASS [   0.009s] mdcat stream::tests::frontmatter_has_at_most_80_lines
+        PASS [   0.015s] mdcat stream::tests::end_of_input_ends_last_block
+        PASS [   0.011s] mdcat stream::tests::frontmatter_ignores_bom_and_trailing_whitespace
+        PASS [   0.011s] mdcat stream::tests::frontmatter_continues_after_blank_line
+        PASS [   0.016s] mdcat stream::tests::fenced_code_block_continues_after_blank_line
+        PASS [   0.010s] mdcat stream::tests::html_block_interrupts_paragraph
+        PASS [   0.012s] mdcat stream::tests::html_block_continues_after_blank_line
+        PASS [   0.012s] mdcat stream::tests::html_block_can_end_on_its_first_line
+        PASS [   0.013s] mdcat stream::tests::html_block_does_not_open_code_block
+        PASS [   0.008s] mdcat stream::tests::indented_line_continues_block
+        PASS [   0.009s] mdcat stream::tests::only_matching_delimiter_closes_frontmatter
+        PASS [   0.009s] mdcat stream::tests::only_matching_fence_closes_code_block
+        PASS [   0.010s] mdcat stream::tests::only_matching_lower_case_end_tag_closes_html_block
+        PASS [   0.008s] mdcat stream::tests::read_error_follows_block_before_it
+        PASS [   0.013s] mdcat stream::tests::indented_code_does_not_open_html_block
+        PASS [   0.010s] mdcat toc::tests::duplicate_titles_get_deduplicated_slugs
+        PASS [   0.012s] mdcat stream::tests::only_raw_tags_open_html_block
+        PASS [   0.012s] mdcat toc::tests::first_heading_is_the_first_heading_at_any_level
+        PASS [   0.010s] mdcat toc::tests::no_headings_produces_no_events
+        PASS [   0.013s] mdcat stream::tests::unclosed_frontmatter_renders_before_input_ends
+        PASS [   0.009s] mdcat toc::tests::without_file_ref_entries_have_no_link
+        PASS [   0.014s] mdcat toc::tests::nested_headings_become_a_nested_list
+        PASS [   0.017s] mdcat toc::tests::flat_headings_become_a_flat_list
+        PASS [   0.017s] mdcat::book book_flag_refuses_several_arguments
+        PASS [   0.021s] mdcat::book order_flag_needs_a_book
+        PASS [   0.025s] mdcat::book book_refuses_watch
+        PASS [   0.029s] mdcat::book summary_order_without_a_summary_fails
+        PASS [   0.081s] mdcat::book summary_file_without_flag_renders_just_that_file
+        PASS [   0.094s] mdcat::book directory_argument_prints_the_book_in_summary_order
+        PASS [   0.088s] mdcat::cli cli::file_list_fail_fast
+        PASS [   0.096s] mdcat::book order_flag_picks_the_order_source
+        PASS [   0.087s] mdcat::cli cli::frontmatter_flag_renders_a_table
+        PASS [   0.098s] mdcat::cli cli::file_list_fail_late
+        PASS [   0.113s] mdcat::book directory_without_summary_prints_readme_then_by_path
+        PASS [   0.107s] mdcat::cli cli::frontmatter_flag_falls_back_to_stripping_non_mapping_frontmatter
+        PASS [   0.014s] mdcat::cli cli::long_version_includes_license
+        PASS [   0.121s] mdcat::cli cli::frontmatter_is_stripped_by_default
+        PASS [   0.012s] mdcat::cli cli::show_help
+        PASS [   0.086s] mdcat::cli cli::image_protocol_env_var_forces_iterm2_escape_sequence
+        PASS [   0.103s] mdcat::cli cli::ignore_broken_pipe
+        PASS [   0.192s] mdcat::book book_flag_with_summary_file_prints_the_book_in_summary_order
+        PASS [   0.099s] mdcat::cli cli::image_protocol_flag_forces_kitty_escape_sequence
+        PASS [   0.200s] mdcat::book pager_quits_on_q_and_restores_the_terminal
+        PASS [   0.090s] mdcat::cli cli::image_protocol_flag_still_applies_when_paginating_with_lessi
+        PASS [   0.092s] mdcat::cli cli::image_protocol_flag_overrides_env_var
+        PASS [   0.228s] mdcat::book book_order_config_default_is_used_and_overridable
+        PASS [   0.132s] mdcat::cli cli::image_protocol_flag_has_no_effect_when_paginating
+        PASS [   0.101s] mdcat::cli cli::stream_renders_blocks_before_input_ends
+        PASS [   0.171s] mdcat::cli cli::image_protocol_config_default_is_used_and_overridable
+        PASS [   0.019s] mdcat::cli mdpick::errors_with_more_than_one_directory_argument
+        PASS [   0.029s] mdcat::cli mdpick::errors_when_the_directory_has_no_markdown_files
+        PASS [   0.083s] mdcat::cli cli::toc_lists_headings_before_content
+        PASS [   0.086s] mdcat::cli cli::tabs_config_default_is_used_and_overridable
+        PASS [   0.009s] mdcat::fork readme_starts_with_the_fork_note_and_is_otherwise_upstream
+        PASS [   0.010s] mdcat::fork fork_page_covers_features_install_upstream_issues_and_tags
+        PASS [   0.017s] mdcat::fork version_carries_the_fork_suffix
+        PASS [   0.089s] mdcat::cli cli::toc_on_stdin_has_no_links
+        PASS [   0.112s] mdcat::cli cli::tabs_flag_expands_tabs_in_code_blocks
+        PASS [   0.078s] mdcat::cli cli::without_tabs_flag_tabs_pass_through_unchanged
+        PASS [   0.009s] mdcat::bin/mdcat book::contents::tests::overlay_is_centred_and_fits_the_area
+        PASS [   0.042s] mdcat::cli mdpick::exits_cleanly_when_the_picker_is_cancelled
+        PASS [   0.011s] mdcat::bin/mdcat book::contents::tests::selection_starts_at_the_current_document_and_stops_at_the_ends
+        PASS [   0.013s] mdcat::bin/mdcat book::contents::tests::unlisted_runs_get_a_heading_the_selection_skips
+        PASS [   0.011s] mdcat::bin/mdcat book::mouse::tests::capture_is_released_when_unwinding_from_a_panic
+        PASS [   0.010s] mdcat::bin/mdcat book::mouse::tests::capture_writes_only_on_change_and_releases_when_dropped
+        PASS [   0.012s] mdcat::bin/mdcat book::mouse::tests::only_scrolling_is_a_wheel_movement
+        PASS [   0.014s] mdcat::bin/mdcat book::order::frontmatter::tests::ignores_weights_outside_frontmatter_nested_or_not_numbers
+        PASS [   0.012s] mdcat::bin/mdcat book::order::frontmatter::tests::reads_yaml_and_toml_weights
+        PASS [   0.011s] mdcat::bin/mdcat book::order::index::tests::link_text_is_not_scanned_for_names
+        PASS [   0.013s] mdcat::bin/mdcat book::order::index::tests::links_anywhere_and_names_in_tables_and_lists_count_in_order
+        PASS [   0.020s] mdcat::bin/mdcat book::order::index::tests::bare_names_need_a_name_before_the_extension
+        PASS [   0.010s] mdcat::bin/mdcat book::order::natural::tests::case_is_ignored_but_order_stays_total
+        PASS [   0.164s] mdcat::cli cli::stream_renders_leading_thematic_break_like_whole_input
+        PASS [   0.016s] mdcat::bin/mdcat book::order::natural::tests::dated_names_sort_chronologically
+        PASS [   0.013s] mdcat::bin/mdcat book::order::natural::tests::numbers_compare_by_value
+        PASS [   0.010s] mdcat::bin/mdcat book::order::summary::tests::summary_links_come_out_depth_first
+        PASS [   0.175s] mdcat::cli cli::stream_renders_leading_thematic_break_before_later_delimiter
+        PASS [   0.019s] mdcat::bin/mdcat book::order::tests::a_readme_naming_too_little_is_not_an_index
+        PASS [   0.016s] mdcat::bin/mdcat book::order::tests::directory_with_summary_uses_summary_order
+        PASS [   0.177s] mdcat::cli cli::stream_renders_like_whole_input
+        PASS [   0.018s] mdcat::bin/mdcat book::order::tests::directory_without_summary_reads_readme_then_by_path
+        PASS [   0.016s] mdcat::bin/mdcat book::order::tests::frontmatter_weights_order_after_the_readme_and_before_the_rest
+        PASS [   0.021s] mdcat::bin/mdcat book::order::tests::every_directory_puts_its_index_first_and_sorts_naturally
+        PASS [   0.020s] mdcat::bin/mdcat book::order::tests::index_file_target_is_read_as_the_index_of_its_directory
+        PASS [   0.010s] mdcat::bin/mdcat book::order::tests::missing_target_is_an_error
+        PASS [   0.013s] mdcat::bin/mdcat book::order::tests::normalise_folds_current_and_parent_directories
+        PASS [   0.019s] mdcat::bin/mdcat book::order::tests::index_references_resolve_inside_the_directory_only
+        PASS [   0.020s] mdcat::bin/mdcat book::order::tests::index_order_takes_any_index_and_frontmatter_order_only_weights
+        PASS [   0.014s] mdcat::bin/mdcat book::order::tests::readme_comes_before_index
+        PASS [   0.024s] mdcat::bin/mdcat book::order::tests::index_table_orders_its_directory_and_appends_the_rest
+        PASS [   0.018s] mdcat::bin/mdcat book::order::tests::summary_file_target_uses_summary_order
+        PASS [   0.026s] mdcat::bin/mdcat book::order::tests::path_order_ignores_summaries_indexes_and_weights
+        PASS [   0.017s] mdcat::bin/mdcat book::order::tests::summary_order_needs_a_summary
+        PASS [   0.059s] mdcat::bin/mdcat book::order::tests::alternatives_are_the_orders_that_apply_and_differ
+        PASS [   0.163s] mdcat::cli mdpick::renders_the_file_selected_in_fzf
+        PASS [   0.149s] mdcat::bin/mdcat book::pager::tests::contents_are_closed_until_tab_opens_them
+        PASS [   0.159s] mdcat::bin/mdcat book::pager::tests::clicking_focuses_a_pane_and_the_wheel_scrolls_the_one_under_it
+        PASS [   0.149s] mdcat::bin/mdcat book::pager::tests::contents_highlight_the_current_document
+        PASS [   0.170s] mdcat::bin/mdcat book::pager::tests::a_small_terminal_refuses_to_split_and_survives_shrinking
+        PASS [   0.157s] mdcat::bin/mdcat book::pager::tests::ctrl_b_splits_panes_which_keep_their_own_document_and_scroll
+        PASS [   0.010s] mdcat::bin/mdcat book::pager::tests::image_protocol_choice_maps_to_pager_images
+        PASS [   0.172s] mdcat::bin/mdcat book::pager::tests::content_is_capped_and_indented
+        PASS [   0.165s] mdcat::bin/mdcat book::pager::tests::documents_fill_a_wide_terminal_without_columns
+        PASS [   0.013s] mdcat::bin/mdcat book::pager::tests::keys_map_to_actions
+        PASS [   0.164s] mdcat::bin/mdcat book::pager::tests::each_document_keeps_its_scroll_position
+        PASS [   0.010s] mdcat::bin/mdcat book::pager::tests::max_columns_fills_the_width_unless_columns_is_given
+        PASS [   0.172s] mdcat::bin/mdcat book::pager::tests::end_of_a_document_shows_end_and_the_next_title
+        PASS [   0.481s] mdcat::cli cli::stream_config_default_is_used_and_overridable
+        PASS [   0.140s] mdcat::bin/mdcat book::pager::tests::enter_jumps_to_the_selected_document_and_closes_the_contents
+        PASS [   0.149s] mdcat::bin/mdcat book::pager::tests::left_and_right_pan_over_clipped_lines_without_changing_document
+        PASS [   0.140s] mdcat::bin/mdcat book::pager::tests::next_and_previous_move_between_documents_and_stop_at_the_ends
+        PASS [   0.169s] mdcat::bin/mdcat book::pager::tests::end_of_the_last_document_has_no_next_title
+        PASS [   0.167s] mdcat::bin/mdcat book::pager::tests::m_toggles_the_mouse_and_the_status_line_says_when_it_is_off
+        PASS [   0.157s] mdcat::bin/mdcat book::pager::tests::o_does_nothing_with_one_order_or_with_the_contents_open
+        PASS [   0.184s] mdcat::bin/mdcat book::pager::tests::narrow_status_line_drops_the_hint
+        PASS [   0.177s] mdcat::bin/mdcat book::pager::tests::o_switches_to_the_next_order_keeping_the_document_and_its_scroll
+        PASS [   0.164s] mdcat::bin/mdcat book::pager::tests::quit_works_with_the_contents_open
+        PASS [   0.205s] mdcat::bin/mdcat book::pager::tests::resizing_re_renders_at_the_new_width_and_clamps_the_scroll
+        PASS [   0.013s] mdcat::bin/mdcat book::panes::tests::a_split_that_leaves_too_little_room_is_refused
+        PASS [   0.016s] mdcat::bin/mdcat book::panes::tests::closing_gives_the_room_to_the_sibling_and_keeps_the_last_pane
+        PASS [   0.198s] mdcat::bin/mdcat book::pager::tests::scrolling_is_clamped_to_the_document
+        PASS [   0.018s] mdcat::bin/mdcat book::panes::tests::focus_moves_by_direction_cycle_and_position
+        PASS [   0.161s] mdcat::bin/mdcat book::pager::tests::the_wheel_moves_the_selection_in_the_contents
+        PASS [   0.185s] mdcat::bin/mdcat book::pager::tests::status_line_shows_title_position_order_percent_and_hint
+        PASS [   0.020s] mdcat::bin/mdcat book::panes::tests::zoom_shows_only_the_focused_pane_until_focus_moves
+        PASS [   0.019s] mdcat::bin/mdcat book::tests::flag_refuses_several_arguments
+        PASS [   0.029s] mdcat::bin/mdcat book::panes::tests::splits_halve_the_focused_pane_and_focus_the_new_one
+        PASS [   0.023s] mdcat::bin/mdcat book::tests::flag_takes_a_file_or_defaults_to_current_directory
+        PASS [   0.204s] mdcat::bin/mdcat book::pager::tests::the_focused_pane_has_a_thick_cyan_border_and_a_reversed_title
+        PASS [   0.012s] mdcat::bin/mdcat book::tests::single_directory_implies_book_mode
+        PASS [   0.019s] mdcat::bin/mdcat book::tests::single_file_without_flag_is_not_a_book
+        PASS [   0.202s] mdcat::bin/mdcat book::pager::tests::the_wheel_pans_over_clipped_lines_without_changing_document
+        PASS [   0.205s] mdcat::bin/mdcat book::pager::tests::the_wheel_scrolls_without_changing_document
+        PASS [   0.247s] mdcat::bin/mdcat book::pager::tests::the_prefix_shows_the_commands_and_swallows_only_the_next_key
+        PASS [   0.205s] mdcat::bin/mdcat book::pager::tests::x_closes_and_z_zooms_but_the_last_pane_stays
+        PASS [   0.309s] mdcat::bin/mdcat book::pager::tests::tab_or_esc_close_the_contents_without_moving
+        PASS [   1.242s] mdcat::cli cli::stream_renders_frontmatter_like_whole_input
+        PASS [   2.454s] mdcat::fork sync_upstream_resolves_expected_conflicts_and_stops_on_others
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   2.796s] 161 tests run: 161 passed, 0 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'all()'"
+size = 15958
+status = "measured"
+test_count = 161
+tests_digest = "9e5f172a8801044280802f9c07a5a776f3ba0b1f9591fa5e16ea3a62cb0de2e0"
+at = "2026-11-29T22:19:44Z"
+actor = "lognd"
+rev = 1
