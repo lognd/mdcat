@@ -1,0 +1,26 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-12-18T18:52:38Z"
+digest = "8b9902fd5662c8e2d6bd19055ed290d5df0b738b3f6c951c5973066e169703f2"
+exit_code = 0
+head = "9a60717c54250566ade35e5d31f0769f7870e81d"
+inline = '''
+   Compiling mdcat v2.20.2+lognd (<worktree>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.86s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 300e1dbb-5f59-4b5e-9550-bd5c465c2ad4 with nextest profile: default
+    Starting 1 test across 5 binaries (211 tests skipped)
+        PASS [   0.176s] mdcat::bin/mdcat book::pager::tests::f_lists_the_links_and_enter_opens_a_document_of_the_book
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.179s] 1 test run: 1 passed, 211 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "f_lists_the_links_and_enter_opens_a_document_of_the_book"
+size = 633
+status = "measured"
+test_count = 1
+tests_digest = "5d158c87d5a61e8d23fc9e6e868fc00259e8d02f836d6d6c778169c1ac785ba3"
+at = "2026-12-18T18:52:38Z"
+actor = "lognd"
+rev = 1

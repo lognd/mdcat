@@ -1,0 +1,7 @@
+kind = "transition"
+from = "todo"
+to = "in-progress"
+reason = "lease: lognd in mdcat-wt/FD8RQPB; scope: src/book/**, mdcat.1.adoc, FORK.md, README.md, changelog.d/**, tests/book/**; ttl 7200s"
+at = "2026-12-18T18:42:37Z"
+actor = "lognd"
+rev = 1
