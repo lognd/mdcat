@@ -117,6 +117,12 @@ impl View {
         self.state().map_or(0, MdcatWidgetState::column)
     }
 
+    /// The plain text of each rendered line of the open document, as of the last draw.
+    pub(crate) fn line_texts(&self) -> Vec<String> {
+        self.state()
+            .map_or_else(Vec::new, MdcatWidgetState::line_texts)
+    }
+
     /// Rows a page up or down moves, keeping one line of context.
     pub(crate) fn page(&self) -> u16 {
         self.height.saturating_sub(1).max(1)

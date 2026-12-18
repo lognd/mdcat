@@ -477,6 +477,18 @@ impl MdcatWidgetState {
         self.cache.as_ref().map(|c| c.text.lines.len()).unwrap_or(0)
     }
 
+    /// Return the plain text of each rendered line, or nothing if nothing has been rendered yet.
+    pub fn line_texts(&self) -> Vec<String> {
+        self.cache.as_ref().map_or_else(Vec::new, |cache| {
+            cache
+                .text
+                .lines
+                .iter()
+                .map(|line| line.spans.iter().map(|s| s.content.as_ref()).collect())
+                .collect()
+        })
+    }
+
     fn rendered_document<'s>(
         &'s mut self,
         renderer: &Renderer<'_>,

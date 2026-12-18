@@ -15,6 +15,7 @@ pub(crate) mod order;
 mod pager;
 mod panes;
 pub mod recent;
+mod search;
 mod view;
 
 pub use order::Book;

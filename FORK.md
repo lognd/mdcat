@@ -51,6 +51,8 @@ On a terminal a book opens in a built-in pager:
 | <kbd>g</kbd>/<kbd>G</kbd> | top or bottom of the document |
 | <kbd>f</kbd> | list the document's links: arrows select, <kbd>Enter</kbd> follows a link to another book document (anchors are not jumped to; web and outside links only get a status message), <kbd>f</kbd>/<kbd>Esc</kbd> close |
 | <kbd>b</kbd> / <kbd>Backspace</kbd> | back to the document a link was followed from |
+| <kbd>/</kbd> | search the open document, ignoring case: matches highlight and the view follows as you type; <kbd>Enter</kbd> keeps the search, <kbd>Esc</kbd> cancels it and restores the scroll position |
+| <kbd>.</kbd> / <kbd>,</kbd> | next / previous match of the kept search, wrapping; <kbd>Esc</kbd> clears the highlights (the status line shows the query and `k/n`) |
 | <kbd>Tab</kbd> | table of contents: arrows and <kbd>Enter</kbd> jump, <kbd>Right</kbd>/<kbd>Left</kbd> unfold or fold a group, <kbd>Tab</kbd>/<kbd>Esc</kbd> close |
 | <kbd>N</kbd> | cycle windows of recently changed documents (all, 1d, 1w, 30d) |
 | <kbd>o</kbd> | switch to the next reading order that applies |

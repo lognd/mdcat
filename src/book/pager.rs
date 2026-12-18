@@ -39,6 +39,7 @@ use super::mouse::{self, Capture, Wheel};
 use super::order::LinkTarget;
 use super::panes::{self, Command, PaneId, Panes};
 use super::recent::{self, Recent};
+use super::search::{self, Search};
 use super::view::View;
 use super::Book;
 
@@ -46,7 +47,7 @@ use super::Book;
 /// How many links PgUp and PgDn move by in the link list.
 const LINK_PAGE: isize = 8;
 
-const KEY_HINT: &str = "n/p file  f links  b back  N window  Tab contents  q quit";
+const KEY_HINT: &str = "n/p file  / search  f links  b back  N window  Tab contents  q quit";
 
 /// The status line while the pager waits for the key after Ctrl-b.
 const PREFIX_HINT: &str = "Ctrl-b:  % \" split   arrows/o focus   x close   z zoom";
@@ -132,6 +133,9 @@ pub(crate) enum Action {
     ToggleMouse,
     FollowLink,
     Back,
+    Search,
+    NextMatch,
+    PreviousMatch,
     Quit,
 }
 
@@ -161,6 +165,9 @@ pub(crate) fn action_for(key: KeyEvent) -> Option<Action> {
         KeyCode::Char('m') => Action::ToggleMouse,
         KeyCode::Char('f') => Action::FollowLink,
         KeyCode::Char('b') | KeyCode::Backspace => Action::Back,
+        KeyCode::Char('/') => Action::Search,
+        KeyCode::Char('.') => Action::NextMatch,
+        KeyCode::Char(',') => Action::PreviousMatch,
         _ => return None,
     };
     Some(action)
@@ -195,6 +202,8 @@ pub(crate) struct Pager<'a> {
     contents: Option<Contents>,
     /// The links of the open document, while the list is open.
     links: Option<LinkList>,
+    /// The search of the open document, while one is being typed or stepped through.
+    search: Option<Search>,
     /// Whether the reader wants the mouse captured.
     mouse: bool,
     /// Whether Ctrl-b was pressed and the pane command is awaited.
@@ -240,6 +249,7 @@ impl<'a> Pager<'a> {
             panes,
             contents: None,
             links: None,
+            search: None,
             mouse: true,
             prefix: false,
             notice: None,
@@ -370,6 +380,10 @@ impl<'a> Pager<'a> {
         if is_quit_chord(key) {
             return self.apply(Action::Quit);
         }
+        if self.search.as_ref().is_some_and(Search::is_editing) {
+            self.prefix = false;
+            return self.edit_search(key);
+        }
         if prefixed {
             if let Some(command) = panes::command_for(key) {
                 self.run_command(command);
@@ -441,6 +455,9 @@ impl<'a> Pager<'a> {
                     | Action::NextWindow
                     | Action::FollowLink
                     | Action::Back
+                    | Action::Search
+                    | Action::NextMatch
+                    | Action::PreviousMatch
                     | Action::ToggleMouse => {}
                 }
                 true
@@ -491,6 +508,124 @@ impl<'a> Pager<'a> {
             _ => {}
         }
         true
+    }
+
+    /// The matches of the search in the rendered lines of the focused document.
+    fn matches(&self) -> Vec<search::Match> {
+        match self.search.as_ref() {
+            Some(search) => search::find(&self.view().line_texts(), search.query()),
+            None => Vec::new(),
+        }
+    }
+
+    /// Begin typing a search in the focused document.
+    fn start_search(&mut self) {
+        self.search = Some(Search::begin(self.view().scroll()));
+    }
+
+    /// Drop the search and its highlights.
+    fn clear_search(&mut self) {
+        if self.search.take().is_some() {
+            event!(target: "mdcat::book", Level::DEBUG, "Clearing the search");
+        }
+    }
+
+    /// Scroll the focused document so that match `index` is on screen, making it current.
+    fn show_match(&mut self, index: usize) {
+        let matches = self.matches();
+        let Some(found) = matches.get(index) else {
+            return;
+        };
+        if let Some(search) = self.search.as_mut() {
+            search.set_current(index);
+        }
+        let view = self.panes.focused_mut();
+        let top = usize::from(view.scroll());
+        let visible = usize::from(view.page()) + 1;
+        if found.line < top || found.line >= top + visible {
+            let target = u16::try_from(found.line.saturating_sub(2)).unwrap_or(u16::MAX);
+            view.scroll_to(target);
+        }
+    }
+
+    /// Move to the next or previous match of the accepted search, wrapping around.
+    fn step_match(&mut self, forward: bool) {
+        let count = self.matches().len();
+        let Some(search) = self.search.as_ref() else {
+            self.notice = Some("no search yet (/ to search)".to_string());
+            return;
+        };
+        if count == 0 {
+            return;
+        }
+        let index = if forward {
+            search.next_index(count)
+        } else {
+            search.previous_index(count)
+        };
+        event!(target: "mdcat::book", Level::DEBUG, index, count, "Stepping to a match");
+        self.show_match(index);
+    }
+
+    /// Handle a key while the query is being typed; returns `false` once the reader quit.
+    fn edit_search(&mut self, key: KeyEvent) -> bool {
+        let Some(search) = self.search.as_mut() else {
+            return true;
+        };
+        match key.code {
+            KeyCode::Esc => {
+                let origin = search.origin();
+                event!(target: "mdcat::book", Level::DEBUG, "Cancelling the search");
+                self.search = None;
+                self.panes.focused_mut().scroll_to(origin);
+                return true;
+            }
+            KeyCode::Enter => {
+                search.accept();
+                if search.query().is_empty() {
+                    self.search = None;
+                } else {
+                    let count = self.matches().len();
+                    event!(target: "mdcat::book", Level::DEBUG, count, "Accepting the search");
+                    if count == 0 {
+                        self.notice = Some("no matches".to_string());
+                    }
+                }
+                return true;
+            }
+            KeyCode::Backspace => {
+                search.pop();
+            }
+            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => search.push(c),
+            _ => return true,
+        }
+        // Incremental: go to the first match from where the search began.
+        let origin = search.origin();
+        let first = search::first_from(&self.matches(), usize::from(origin));
+        match first {
+            Some(index) => self.show_match(index),
+            None => {
+                if let Some(search) = self.search.as_mut() {
+                    search.set_current(0);
+                }
+            }
+        }
+        true
+    }
+
+    /// The part of the status line about the search: the query and where the reader is among
+    /// the matches, or that there are none.
+    fn search_summary(&self) -> Option<String> {
+        let search = self.search.as_ref()?;
+        let count = self.matches().len();
+        let counts = if search.query().is_empty() {
+            String::new()
+        } else if count == 0 {
+            "   no matches".to_string()
+        } else {
+            format!("   {}/{count}", search.current() + 1)
+        };
+        Some(format!("/{}{counts}", search.query()))
     }
 
     /// Go where a followed link leads: another document of the book, or say why not.
@@ -549,7 +684,11 @@ impl<'a> Pager<'a> {
             Action::NextWindow => self.next_window(),
             Action::FollowLink => self.open_links(),
             Action::Back => self.go_back(),
-            Action::CloseContents | Action::Confirm | Action::ToggleMouse => {}
+            Action::Search => self.start_search(),
+            Action::NextMatch => self.step_match(true),
+            Action::PreviousMatch => self.step_match(false),
+            Action::CloseContents => self.clear_search(),
+            Action::Confirm | Action::ToggleMouse => {}
             Action::Quit => {
                 event!(target: "mdcat::book", Level::DEBUG, "Quitting the pager");
                 return false;
@@ -766,6 +905,17 @@ impl<'a> Pager<'a> {
             view.pan_to(view.column());
             render_document(frame, area, view, loaded, self.image_picker.as_ref());
         }
+        if let Some(search) = self.search.as_ref() {
+            let matches = search::find(&view.line_texts(), search.query());
+            search::highlight(
+                frame.buffer_mut(),
+                area,
+                view.scroll(),
+                view.column(),
+                &matches,
+                search.current(),
+            );
+        }
     }
 
     /// The active window and how many documents it keeps, like `all (17)` or `last 1w (3 of 17)`.
@@ -794,6 +944,16 @@ impl<'a> Pager<'a> {
                 Style::new().add_modifier(Modifier::BOLD),
             );
         }
+        let summary = self.search_summary();
+        if let Some(summary) = summary.as_deref() {
+            if self.search.as_ref().is_some_and(Search::is_editing) {
+                return Line::styled(
+                    format!(" {summary}_   Enter keep  Esc cancel"),
+                    Style::new().add_modifier(Modifier::BOLD),
+                );
+            }
+        }
+        let find = summary.map_or_else(String::new, |s| format!("   {s}"));
         let book = self.book();
         let view = self.view();
         let chapter = &book.chapters[view.current()];
@@ -808,7 +968,7 @@ impl<'a> Pager<'a> {
         };
         let released = if self.mouse { "" } else { "   mouse off" };
         let left = format!(
-            " {}   {}/{}{pan}{zoomed}{released}   {}   {}   {}",
+            " {}   {}/{}{pan}{find}{zoomed}{released}   {}   {}   {}",
             chapter.title,
             view.current() + 1,
             book.chapters.len(),
@@ -927,6 +1087,9 @@ fn move_within(view: &mut View, action: Action) {
         | Action::NextWindow
         | Action::FollowLink
         | Action::Back
+        | Action::Search
+        | Action::NextMatch
+        | Action::PreviousMatch
         | Action::ToggleMouse
         | Action::Quit => {}
     }
@@ -1552,14 +1715,16 @@ mod tests {
     #[test]
     fn status_line_shows_title_position_order_percent_and_hint() {
         with_pager(|pager| {
-            let buffer = draw(pager, 120, 10);
+            let buffer = draw(pager, 140, 10);
             let status = row(&buffer, 9);
             assert!(
                 status.starts_with(" First chapter   1/2   all (2)   README + by path   0%"),
                 "{status:?}"
             );
             assert!(
-                status.ends_with("n/p file  f links  b back  N window  Tab contents  q quit "),
+                status.ends_with(
+                    "n/p file  / search  f links  b back  N window  Tab contents  q quit "
+                ),
                 "{status:?}"
             );
         });
@@ -2038,5 +2203,184 @@ mod tests {
         );
         assert_eq!(action_for(press(KeyCode::Char('b'))), Some(Action::Back));
         assert_eq!(action_for(press(KeyCode::Backspace)), Some(Action::Back));
+    }
+
+    /// Type `text` into the pager as key presses.
+    fn type_keys(pager: &mut Pager<'_>, text: &str) {
+        for c in text.chars() {
+            pager.handle_key(press(KeyCode::Char(c)));
+        }
+    }
+
+    #[test]
+    fn typing_a_query_scrolls_to_the_first_match_as_you_type() {
+        with_pager(|pager| {
+            draw(pager, 80, 10);
+            assert_eq!(pager.view().scroll(), 0);
+            pager.handle_key(press(KeyCode::Char('/')));
+            type_keys(pager, "paragraph 9");
+            assert!(pager.search.as_ref().unwrap().is_editing());
+            let buffer = draw(pager, 80, 10);
+            assert!(pager.view().scroll() > 0);
+            assert!(
+                screen(&buffer).contains("Paragraph 9"),
+                "{}",
+                screen(&buffer)
+            );
+            let status = row(&buffer, 9);
+            assert!(status.starts_with(" /paragraph 9   1/"), "{status:?}");
+        });
+    }
+
+    #[test]
+    fn enter_keeps_the_search_and_escape_cancels_it() {
+        with_pager(|pager| {
+            draw(pager, 80, 10);
+            pager.handle_key(press(KeyCode::Char('/')));
+            type_keys(pager, "paragraph 9");
+            pager.handle_key(press(KeyCode::Enter));
+            assert!(!pager.search.as_ref().unwrap().is_editing());
+            let kept = pager.view().scroll();
+            assert!(kept > 0);
+            // Typed characters are keys again once accepted.
+            pager.handle_key(press(KeyCode::Char('g')));
+            assert_eq!(pager.view().scroll(), 0);
+            pager.handle_key(press(KeyCode::Esc));
+            assert!(pager.search.is_none());
+
+            pager.handle_key(press(KeyCode::Char('/')));
+            type_keys(pager, "paragraph 9");
+            draw(pager, 80, 10);
+            assert!(pager.view().scroll() > 0);
+            pager.handle_key(press(KeyCode::Esc));
+            assert!(pager.search.is_none());
+            assert_eq!(pager.view().scroll(), 0);
+        });
+    }
+
+    #[test]
+    fn typed_characters_do_not_trigger_actions_while_searching() {
+        with_pager(|pager| {
+            draw(pager, 80, 10);
+            pager.handle_key(press(KeyCode::Char('/')));
+            assert!(pager.handle_key(press(KeyCode::Char('q'))));
+            type_keys(pager, "n");
+            assert_eq!(pager.current(), 0);
+            assert_eq!(pager.search.as_ref().unwrap().query(), "qn");
+            pager.handle_key(press(KeyCode::Backspace));
+            assert_eq!(pager.search.as_ref().unwrap().query(), "q");
+        });
+    }
+
+    #[test]
+    fn dot_and_comma_step_through_the_matches_and_wrap() {
+        with_pager(|pager| {
+            draw(pager, 80, 10);
+            pager.handle_key(press(KeyCode::Char('/')));
+            type_keys(pager, "paragraph");
+            pager.handle_key(press(KeyCode::Enter));
+            let count = pager.matches().len();
+            assert!(count > 3);
+            let at = |pager: &Pager<'_>| pager.search.as_ref().unwrap().current();
+            assert_eq!(at(pager), 0);
+            pager.handle_key(press(KeyCode::Char('.')));
+            assert_eq!(at(pager), 1);
+            pager.handle_key(press(KeyCode::Char(',')));
+            pager.handle_key(press(KeyCode::Char(',')));
+            assert_eq!(at(pager), count - 1);
+            pager.handle_key(press(KeyCode::Char('.')));
+            assert_eq!(at(pager), 0);
+            // The current match is always on screen.
+            pager.handle_key(press(KeyCode::Char(',')));
+            let line = pager.matches()[count - 1].line;
+            let scroll = usize::from(pager.view().scroll());
+            assert!((scroll..scroll + 10).contains(&line));
+        });
+    }
+
+    #[test]
+    fn matches_are_highlighted_and_the_current_one_stands_out() {
+        with_pager(|pager| {
+            draw(pager, 80, 10);
+            pager.handle_key(press(KeyCode::Char('/')));
+            type_keys(pager, "paragraph");
+            pager.handle_key(press(KeyCode::Enter));
+            let buffer = draw(pager, 80, 10);
+            let first = pager.matches()[0];
+            let scroll = usize::from(pager.view().scroll());
+            let y = u16::try_from(first.line - scroll).unwrap();
+            let x = u16::try_from(first.column).unwrap();
+            assert_eq!(buffer[(x, y)].bg, Color::Yellow);
+            // A later visible match is marked, but differently.
+            let other = pager
+                .matches()
+                .into_iter()
+                .skip(1)
+                .find(|m| m.line > first.line && m.line < scroll + 9)
+                .unwrap();
+            let y = u16::try_from(other.line - scroll).unwrap();
+            let cell = &buffer[(u16::try_from(other.column).unwrap(), y)];
+            assert_ne!(cell.bg, Color::Yellow);
+            assert!(cell.modifier.contains(Modifier::REVERSED));
+            // Text outside matches is untouched.
+            assert_eq!(buffer[(x + 9, y)].bg, Color::Reset);
+        });
+    }
+
+    #[test]
+    fn the_status_line_counts_matches_and_reports_none() {
+        with_pager(|pager| {
+            draw(pager, 100, 10);
+            pager.handle_key(press(KeyCode::Char('/')));
+            type_keys(pager, "paragraph");
+            pager.handle_key(press(KeyCode::Enter));
+            let count = pager.matches().len();
+            let status = row(&draw(pager, 100, 10), 9);
+            assert!(
+                status.contains(&format!("   /paragraph   1/{count}   ")),
+                "{status:?}"
+            );
+            pager.handle_key(press(KeyCode::Char('.')));
+            let status = row(&draw(pager, 100, 10), 9);
+            assert!(status.contains(&format!("   2/{count}")), "{status:?}");
+
+            pager.handle_key(press(KeyCode::Esc));
+            pager.handle_key(press(KeyCode::Char('/')));
+            type_keys(pager, "zzzqqq");
+            let status = row(&draw(pager, 100, 10), 9);
+            assert!(status.contains("/zzzqqq   no matches"), "{status:?}");
+            pager.handle_key(press(KeyCode::Enter));
+            assert_eq!(pager.notice.as_deref(), Some("no matches"));
+        });
+    }
+
+    #[test]
+    fn search_keys_do_not_collide_with_other_bindings() {
+        assert_eq!(action_for(press(KeyCode::Char('/'))), Some(Action::Search));
+        assert_eq!(
+            action_for(press(KeyCode::Char('.'))),
+            Some(Action::NextMatch)
+        );
+        assert_eq!(
+            action_for(press(KeyCode::Char(','))),
+            Some(Action::PreviousMatch)
+        );
+        assert_eq!(
+            action_for(press(KeyCode::Char('n'))),
+            Some(Action::NextDocument)
+        );
+        assert_eq!(
+            action_for(press(KeyCode::Char('p'))),
+            Some(Action::PreviousDocument)
+        );
+    }
+
+    #[test]
+    fn search_is_ignored_while_an_overlay_is_open() {
+        with_pager(|pager| {
+            pager.apply(Action::ToggleContents);
+            pager.apply(Action::Search);
+            assert!(pager.search.is_none());
+        });
     }
 }

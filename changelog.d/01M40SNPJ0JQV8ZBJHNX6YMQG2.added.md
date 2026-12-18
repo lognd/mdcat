@@ -1,0 +1,1 @@
+mdcat: The book pager searches the open document: `/` starts a case-insensitive incremental search, `Enter` keeps it and `Esc` cancels it, `.` and `,` step to the next and previous match, matches are highlighted and the status line shows the match count.

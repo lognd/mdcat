@@ -109,6 +109,8 @@ kbd:[f]:: Open the list of links of the open document; kbd:[Up] and kbd:[Down] s
 A link to another document of the book (a relative path, with or without `.md`, a directory, an anchor or query after it) opens that document, which keeps its own scroll position.
 Links to web addresses, to sections (anchors are not jumped to) and to files outside the book are not followed; the status line says so.
 kbd:[b], kbd:[Backspace]:: Go back to the document a followed link was left from, one step per press, in the focused pane.
+kbd:[/]:: Search the open document, ignoring case: type the query and the view jumps to the first match from where you were as you type; kbd:[Enter] keeps the search, kbd:[Esc] cancels it and returns to where you were. Matches are highlighted, the current one stands out, and the status line shows the query and the match number out of the total, or `no matches`.
+kbd:[.], kbd:[,]:: Go to the next or previous match of the kept search, wrapping around; kbd:[Esc] clears the highlights.
 kbd:[o]:: Switch to the next reading order that applies to the book (see `--order`), staying on the open document; every document keeps its scroll position.
 kbd:[m]:: Release the mouse, or capture it again; while it is released the status line says `mouse off`.
 kbd:[q], kbd:[Ctrl+C]:: Quit.
