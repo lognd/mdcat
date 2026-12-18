@@ -1,0 +1,9 @@
+kind = "lease"
+op = "take"
+holder = "lognd"
+observed = "7b10aa5a3530c0e72ad8e005ea0c41dc3cfadcb1"
+clone_id = "01MA52FF9GFRN6S97XMT9MDPJT"
+branch = "ticket/FEHYXEV"
+at = "2026-12-18T17:53:53Z"
+actor = "lognd"
+rev = 1
