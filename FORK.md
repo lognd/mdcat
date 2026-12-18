@@ -27,7 +27,11 @@ Each directory is ordered on its own, by the most explicit source it has:
 
 1. the links in its `SUMMARY.md`, depth-first;
 2. else the order its `README.md` (or `index.md`) lists the directory's documents in tables or
-   lists, if it names most of them, with the ones it leaves out appended as unlisted;
+   lists, if it names most of them, with the ones it leaves out appended as unlisted. Links in
+   intro prose or quotes do not count when it has tables or lists. An index that merely lists
+   its files in string order reads in natural order, a listed document inside a subdirectory
+   places that subdirectory's README first, and a `README.md` covered by an `index.md` comes
+   before it;
 3. else its `README.md` first, then documents by frontmatter weight (`nav_order`, `weight` or
    `sidebar_position`);
 4. then the rest by name, in natural order (`ch2.md` before `ch10.md`).

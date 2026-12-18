@@ -445,10 +445,35 @@ impl Resolver {
         );
         self.note(OrderSource::Index(self.relative(&index.path)));
         let level = self.level(directory);
+        let normal = normalise(directory);
+        let entries = natural_unless_signal(index.entries);
+        // A README the index covers is the front page, even before an `index.md` that covers it.
+        if let Some(readme) = entries.iter().find_map(|entry| match entry {
+            IndexEntry::Document(path)
+                if path.parent() == Some(normal.as_path()) && index_rank(&file_name(path)) == 0 =>
+            {
+                Some(path.clone())
+            }
+            _ => None,
+        }) {
+            if readme != index.path {
+                self.place(readme, None, level);
+            }
+        }
         self.place(index.path, None, level);
-        for entry in index.entries {
+        for entry in entries {
             match entry {
                 IndexEntry::Document(path) => {
+                    if let Some(subdirectory) = self.unplaced_subdirectory(&normal, &path) {
+                        event!(
+                            target: "mdcat::book",
+                            Level::DEBUG,
+                            "Placing {} first, since the index lists {} inside it",
+                            subdirectory.display(),
+                            path.display()
+                        );
+                        self.directory(&subdirectory);
+                    }
                     let level = self.level(path.parent().unwrap_or(directory));
                     self.place(path, None, level);
                 }
@@ -458,6 +483,23 @@ impl Resolver {
         self.unlisted += 1;
         self.by_path(directory);
         self.unlisted -= 1;
+    }
+
+    /// The subdirectory of `directory` holding `document` below it, if nothing of it is placed
+    /// yet, so that its own README can lead it.
+    fn unplaced_subdirectory(&self, directory: &Path, document: &Path) -> Option<PathBuf> {
+        let first = document
+            .strip_prefix(directory)
+            .ok()?
+            .components()
+            .next()
+            .filter(|_| document.parent() != Some(directory))?;
+        let subdirectory = directory.join(first);
+        (!self
+            .placed
+            .iter()
+            .any(|path| path.starts_with(&subdirectory)))
+        .then_some(subdirectory)
     }
 
     /// Place the chapters `summary` lists, resolving its links against `directory`.
@@ -621,6 +663,52 @@ impl Resolver {
             .map(Path::to_path_buf)
             .unwrap_or(path)
     }
+}
+
+/// Compare two paths component by component in natural order.
+fn natural_path_cmp(left: &Path, right: &Path) -> Ordering {
+    let mut right_components = right.components();
+    for left_component in left.components() {
+        let Some(right_component) = right_components.next() else {
+            return Ordering::Greater;
+        };
+        let ordering = natural_cmp(
+            &left_component.as_os_str().to_string_lossy(),
+            &right_component.as_os_str().to_string_lossy(),
+        );
+        if ordering != Ordering::Equal {
+            return ordering;
+        }
+    }
+    if right_components.next().is_some() {
+        Ordering::Less
+    } else {
+        Ordering::Equal
+    }
+}
+
+/// The entries in natural order if the index lists them in plain string order, which carries no
+/// signal (`cycle-1`, `cycle-10`, `cycle-2`); else as listed.
+fn natural_unless_signal(mut entries: Vec<IndexEntry>) -> Vec<IndexEntry> {
+    let path = |entry: &IndexEntry| match entry {
+        IndexEntry::Document(path) | IndexEntry::Directory(path) => path.clone(),
+    };
+    let plain = entries
+        .windows(2)
+        .all(|pair| path(&pair[0]).to_string_lossy() <= path(&pair[1]).to_string_lossy());
+    if plain
+        && entries
+            .windows(2)
+            .any(|pair| natural_path_cmp(&path(&pair[0]), &path(&pair[1])) == Ordering::Greater)
+    {
+        event!(
+            target: "mdcat::book",
+            Level::DEBUG,
+            "Index lists its entries in plain string order, using natural order"
+        );
+        entries.sort_by(|left, right| natural_path_cmp(&path(left), &path(right)));
+    }
+    entries
 }
 
 /// Where a file name sorts among the files introducing a directory, after every one if it is
@@ -870,6 +958,52 @@ mod tests {
         ] {
             assert_eq!(resolve(nothing), None, "{nothing}");
         }
+    }
+
+    #[test]
+    fn prose_and_banner_links_do_not_reorder_an_index_table() {
+        let root = fixture("intro-links");
+        let book = Book::resolve(&root, BookOrder::Auto).unwrap();
+        assert_eq!(
+            relative_paths(&book, &root),
+            vec!["README.md", "01-one.md", "02-two.md", "03-last.md"]
+        );
+    }
+
+    #[test]
+    fn an_index_in_plain_string_order_reads_naturally() {
+        let root = fixture("string-index");
+        let book = Book::resolve(&root, BookOrder::Auto).unwrap();
+        assert_eq!(
+            relative_paths(&book, &root),
+            vec!["README.md", "cycle-1.md", "cycle-2.md", "cycle-10.md"]
+        );
+    }
+
+    #[test]
+    fn a_listed_document_places_its_subdirectory_readme_first() {
+        let root = fixture("subdirectory-first");
+        let book = Book::resolve(&root, BookOrder::Auto).unwrap();
+        assert_eq!(
+            relative_paths(&book, &root),
+            vec![
+                "README.md",
+                "alpha.md",
+                "decisions/README.md",
+                "decisions/2026-10-03-dated.md",
+                "beta.md",
+            ]
+        );
+    }
+
+    #[test]
+    fn readme_comes_before_an_index_that_covers_it() {
+        let root = fixture("readme-and-index");
+        let book = Book::resolve(&root, BookOrder::Auto).unwrap();
+        assert_eq!(
+            relative_paths(&book, &root),
+            vec!["README.md", "index.md", "alpha.md", "beta.md"]
+        );
     }
 
     #[test]

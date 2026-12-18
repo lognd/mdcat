@@ -74,7 +74,7 @@ mdcat collects every `.md` file below the directory, honouring `.gitignore` the 
 
 * A directory with a `SUMMARY.md` reads the documents it links, depth-first in the order of its nested lists, skipping draft chapters with empty links, external links, and links repeated later; documents it does not link are left out.
   Given a summary file instead of a directory, mdcat reads that summary.
-* Otherwise, if the directory's `README.md` or `index.md` is an index document, it comes first, followed by the documents and subdirectories it names, in the order it first names them, then everything it leaves out, by name.
+* Otherwise, if the directory's `README.md` or `index.md` is an index document, it comes first, followed by the documents and subdirectories it names, in the order it first names them (links in intro prose or quotes do not count when it has tables or lists; an index in plain string order reads naturally; a README covered by an index.md comes first; a listed document inside a subdirectory places that subdirectory's README first), then everything it leaves out, by name.
   A README or index is an index document if its tables and lists name at least half of the directory's other documents and subdirectories, and at least three of them (or all, if there are fewer); if both are, the one naming more wins, README.md on a tie.
   It names a document by linking to it anywhere, or by writing its file name (like `goals.md` or `` `cli.md` ``) in a table cell or list item; file names in running prose do not count, since prose mentions files for many reasons other than reading order.
   Naming a subdirectory, or its README or index, places the whole subdirectory there.

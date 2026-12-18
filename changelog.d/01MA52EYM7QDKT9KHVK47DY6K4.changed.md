@@ -1,0 +1,1 @@
+mdcat: book order ignores intro and banner links when an index has a table or list, reads string-sorted indexes in natural order, puts a subdirectory's README before its listed documents, and puts README.md before an index.md that covers it.

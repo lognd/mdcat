@@ -16,11 +16,14 @@ const MARKDOWN_EXTENSION: &str = ".md";
 
 /// Collect the documents `markdown` references in first-mention order, without `#fragment`s.
 ///
-/// A reference is a link target anywhere, or a name ending in `.md` in the text or inline code
-/// of a table cell or list item. Targets may repeat and may name anything; resolving them
-/// against the file system is up to the caller.
+/// A reference is a link target or a name ending in `.md` in the text or inline code of a table
+/// cell or list item. Only if the markdown has no such reference, any link target anywhere counts,
+/// so that links in an intro, a banner or a quote do not reorder an index with a real table.
+/// Targets may repeat and may name anything; resolving them against the file system is up to the
+/// caller.
 pub(super) fn index_references(markdown: &str) -> Vec<String> {
-    let mut references = Vec::new();
+    let mut structured = Vec::new();
+    let mut anywhere = Vec::new();
     // How many table cells and list items enclose the current event.
     let mut structure = 0_usize;
     let mut in_link = false;
@@ -32,16 +35,26 @@ pub(super) fn index_references(markdown: &str) -> Vec<String> {
             }
             Event::Start(Tag::Link { dest_url, .. }) => {
                 in_link = true;
-                references.push(without_fragment(&dest_url).to_string());
+                let target = without_fragment(&dest_url).to_string();
+                if structure > 0 {
+                    structured.push(target.clone());
+                }
+                anywhere.push(target);
             }
             Event::End(TagEnd::Link) => in_link = false,
             Event::Text(text) | Event::Code(text) if structure > 0 && !in_link => {
-                references.extend(bare_names(&text).map(ToString::to_string));
+                let names: Vec<String> = bare_names(&text).map(ToString::to_string).collect();
+                structured.extend(names.iter().cloned());
+                anywhere.extend(names);
             }
             _ => {}
         }
     }
-    references
+    if structured.is_empty() {
+        anywhere
+    } else {
+        structured
+    }
 }
 
 fn without_fragment(target: &str) -> &str {
@@ -65,7 +78,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn links_anywhere_and_names_in_tables_and_lists_count_in_order() {
+    fn tables_and_lists_count_in_order_and_prose_links_do_not() {
         let markdown = "# Design\n\n\
             Start with zeta.md, then [alpha](alpha.md).\n\n\
             | File | Covers |\n|---|---|\n\
@@ -77,7 +90,6 @@ mod tests {
         assert_eq!(
             index_references(markdown),
             vec![
-                "alpha.md",
                 "goals.md",
                 "other.md",
                 "cli.md",
@@ -88,6 +100,21 @@ mod tests {
                 "README.MD",
             ]
         );
+    }
+
+    #[test]
+    fn links_anywhere_count_when_nothing_is_structured() {
+        assert_eq!(
+            index_references("Read [b](b.md).\n\n> and [a](a.md)\n"),
+            vec!["b.md".to_string(), "a.md".to_string()]
+        );
+    }
+
+    #[test]
+    fn intro_banner_and_quote_links_do_not_reorder_a_table() {
+        let markdown = "# Track\n\nSee [ten](10.md) first.\n\n> Version [two](02.md)\n\n\
+            | Doc |\n|---|\n| [one](01.md) |\n| [two](02.md) |\n| [ten](10.md) |\n";
+        assert_eq!(index_references(markdown), vec!["01.md", "02.md", "10.md"]);
     }
 
     #[test]
