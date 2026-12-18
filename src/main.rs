@@ -243,6 +243,11 @@ fn greet(name: &str) -> String {
 }
 ```";
 
+/// Format the stderr line for a resource handler that could not be created.
+fn resource_handler_error_message(error: &anyhow::Error) -> String {
+    format!("Error: {error:#}")
+}
+
 /// Print a short sample rendered with every built-in theme, to help pick one.
 fn list_themes() -> anyhow::Result<()> {
     let cwd = std::env::current_dir()?;
@@ -583,9 +588,19 @@ fn main() {
                 } else {
                     mdcat::args::ResourceAccess::Remote
                 };
-                // frob:todo 01M40T35HH9QCH2V0YJ8198QGZ
-                // TODO: Handle this error properly
-                let resource_handler = create_resource_handler(resource_access).unwrap();
+                // frob:ticket 01M40T35HH9QCH2V0YJ8198QGZ
+                let resource_handler = match create_resource_handler(resource_access) {
+                    Ok(handler) => handler,
+                    Err(error) => {
+                        event!(
+                            target: "mdcat::main",
+                            Level::ERROR,
+                            "Failed to create resource handler: {error:#}"
+                        );
+                        eprintln!("{}", resource_handler_error_message(&error));
+                        std::process::exit(1);
+                    }
+                };
                 if let Some((book, recent)) = book_pager {
                     let options = book::PagerOptions {
                         max_columns: book::max_columns(columns),
@@ -651,5 +666,22 @@ fn main() {
         };
         event!(target: "mdcat::main", Level::TRACE, "Exiting with final exit code {}", exit_code);
         std::process::exit(exit_code);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anyhow::Context;
+
+    #[test]
+    fn resource_handler_error_message_includes_cause_chain() {
+        let error = Err::<(), _>(std::io::Error::other("no TLS backend"))
+            .with_context(|| "Failed to build HTTP client".to_string())
+            .unwrap_err();
+        assert_eq!(
+            resource_handler_error_message(&error),
+            "Error: Failed to build HTTP client: no TLS backend"
+        );
     }
 }
