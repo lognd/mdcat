@@ -49,6 +49,8 @@ On a terminal a book opens in a built-in pager:
 | <kbd>Left</kbd>/<kbd>Right</kbd>, <kbd>h</kbd>/<kbd>l</kbd> | pan sideways over clipped lines |
 | <kbd>Up</kbd>/<kbd>Down</kbd>, <kbd>PgUp</kbd>/<kbd>PgDn</kbd>, <kbd>Space</kbd> | scroll |
 | <kbd>g</kbd>/<kbd>G</kbd> | top or bottom of the document |
+| <kbd>f</kbd> | list the document's links: arrows select, <kbd>Enter</kbd> follows a link to another book document (anchors are not jumped to; web and outside links only get a status message), <kbd>f</kbd>/<kbd>Esc</kbd> close |
+| <kbd>b</kbd> / <kbd>Backspace</kbd> | back to the document a link was followed from |
 | <kbd>Tab</kbd> | table of contents: arrows and <kbd>Enter</kbd> jump, <kbd>Right</kbd>/<kbd>Left</kbd> unfold or fold a group, <kbd>Tab</kbd>/<kbd>Esc</kbd> close |
 | <kbd>N</kbd> | cycle windows of recently changed documents (all, 1d, 1w, 30d) |
 | <kbd>o</kbd> | switch to the next reading order that applies |

@@ -25,11 +25,13 @@ use crate::picker::find_markdown_files;
 
 mod frontmatter;
 mod index;
+mod link;
 mod marker;
 mod natural;
 mod summary;
 
 use index::index_references;
+pub use link::LinkTarget;
 use marker::{markers, Markers};
 use natural::natural_cmp;
 use summary::parse_summary;

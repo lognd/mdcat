@@ -105,6 +105,10 @@ kbd:[g], kbd:[G]:: Go to the top or the bottom of the document.
 kbd:[Tab]:: Open the table of contents.
 kbd:[N]:: Cycle the window of recently changed documents: all documents, then those changed in the last day, week and 30 days (or since the `--since` point), skipping windows that keep nothing new.
 The status line names the window and its count, like `last 1w (3 of 17)`; kbd:[N] has no effect while the table of contents is open.
+kbd:[f]:: Open the list of links of the open document; kbd:[Up] and kbd:[Down] select, kbd:[Enter] follows the link, kbd:[f] or kbd:[Esc] close the list.
+A link to another document of the book (a relative path, with or without `.md`, a directory, an anchor or query after it) opens that document, which keeps its own scroll position.
+Links to web addresses, to sections (anchors are not jumped to) and to files outside the book are not followed; the status line says so.
+kbd:[b], kbd:[Backspace]:: Go back to the document a followed link was left from, one step per press, in the focused pane.
 kbd:[o]:: Switch to the next reading order that applies to the book (see `--order`), staying on the open document; every document keeps its scroll position.
 kbd:[m]:: Release the mouse, or capture it again; while it is released the status line says `mouse off`.
 kbd:[q], kbd:[Ctrl+C]:: Quit.

@@ -22,6 +22,8 @@ pub(crate) struct View {
     width: u16,
     /// Rows of document shown by the last draw, for paging and clamping.
     height: u16,
+    /// The documents left by following a link, most recent last.
+    history: Vec<PathBuf>,
 }
 
 impl View {
@@ -33,6 +35,7 @@ impl View {
             states: HashMap::new(),
             width: 0,
             height: 0,
+            history: Vec::new(),
         }
     }
 
@@ -54,6 +57,7 @@ impl View {
             states,
             width: self.width,
             height: self.height,
+            history: self.history.clone(),
         }
     }
 
@@ -71,6 +75,16 @@ impl View {
     pub(crate) fn show(&mut self, index: usize, path: &Path) {
         self.current = index;
         self.path = path.to_path_buf();
+    }
+
+    /// Note `path` as a document to come back to.
+    pub(crate) fn remember(&mut self, path: PathBuf) {
+        self.history.push(path);
+    }
+
+    /// The document most recently left by a link, no longer remembered.
+    pub(crate) fn recall(&mut self) -> Option<PathBuf> {
+        self.history.pop()
     }
 
     /// Note the size the open document is about to be drawn at.

@@ -425,7 +425,7 @@ fn display_titles(book: &Book, base: &Path) -> Vec<String> {
 
 /// A rectangle centred in `area` fitting `columns` x `rows` of content plus a border, never
 /// larger than `area` less a cell of room around it.
-fn centred(area: Rect, columns: usize, rows: usize) -> Rect {
+pub(super) fn centred(area: Rect, columns: usize, rows: usize) -> Rect {
     let fit = |content: usize, room: u16| {
         let wanted = u16::try_from(content.saturating_add(2)).unwrap_or(u16::MAX);
         wanted.min(room.saturating_sub(2).max(room.min(3)))

@@ -34,14 +34,19 @@ use ratatui::{Frame, Terminal};
 use tracing::{event, Level};
 
 use super::contents::Contents;
+use super::links::LinkList;
 use super::mouse::{self, Capture, Wheel};
+use super::order::LinkTarget;
 use super::panes::{self, Command, PaneId, Panes};
 use super::recent::{self, Recent};
 use super::view::View;
 use super::Book;
 
 /// The key hint at the right of the status line.
-const KEY_HINT: &str = "n/p file  N window  Tab contents  q quit";
+/// How many links PgUp and PgDn move by in the link list.
+const LINK_PAGE: isize = 8;
+
+const KEY_HINT: &str = "n/p file  f links  b back  N window  Tab contents  q quit";
 
 /// The status line while the pager waits for the key after Ctrl-b.
 const PREFIX_HINT: &str = "Ctrl-b:  % \" split   arrows/o focus   x close   z zoom";
@@ -125,6 +130,8 @@ pub(crate) enum Action {
     NextOrder,
     NextWindow,
     ToggleMouse,
+    FollowLink,
+    Back,
     Quit,
 }
 
@@ -152,6 +159,8 @@ pub(crate) fn action_for(key: KeyEvent) -> Option<Action> {
         KeyCode::Char('o') => Action::NextOrder,
         KeyCode::Char('N') => Action::NextWindow,
         KeyCode::Char('m') => Action::ToggleMouse,
+        KeyCode::Char('f') => Action::FollowLink,
+        KeyCode::Char('b') | KeyCode::Backspace => Action::Back,
         _ => return None,
     };
     Some(action)
@@ -184,12 +193,14 @@ pub(crate) struct Pager<'a> {
     panes: Panes<View>,
     /// The table of contents, while it is open.
     contents: Option<Contents>,
+    /// The links of the open document, while the list is open.
+    links: Option<LinkList>,
     /// Whether the reader wants the mouse captured.
     mouse: bool,
     /// Whether Ctrl-b was pressed and the pane command is awaited.
     prefix: bool,
     /// Why the last pane command did nothing, until the next key.
-    notice: Option<&'static str>,
+    notice: Option<String>,
 }
 
 impl<'a> Pager<'a> {
@@ -228,6 +239,7 @@ impl<'a> Pager<'a> {
             documents: HashMap::new(),
             panes,
             contents: None,
+            links: None,
             mouse: true,
             prefix: false,
             notice: None,
@@ -332,7 +344,7 @@ impl<'a> Pager<'a> {
         let Some(next) = recent::next_window(&self.recent.windows, self.recent.active, count)
         else {
             event!(target: "mdcat::book", Level::DEBUG, "No other window has documents");
-            self.notice = Some("no documents changed recently");
+            self.notice = Some("no documents changed recently".to_string());
             return;
         };
         self.recent.active = next;
@@ -373,7 +385,7 @@ impl<'a> Pager<'a> {
 
     /// Carry out a pane command; the table of contents must be closed first.
     fn run_command(&mut self, command: Command) {
-        if self.contents.is_some() {
+        if self.contents.is_some() || self.links.is_some() {
             return;
         }
         event!(target: "mdcat::book", Level::DEBUG, ?command, "Pane command");
@@ -381,14 +393,14 @@ impl<'a> Pager<'a> {
             Command::Split(split) => {
                 let picker = self.image_picker.as_ref();
                 if !self.panes.split(split, |view| view.duplicate(picker)) {
-                    self.notice = Some("pane too small to split");
+                    self.notice = Some("pane too small to split".to_string());
                 }
             }
             Command::Focus(direction) => self.panes.focus_towards(direction),
             Command::FocusNext => self.panes.focus_next(),
             Command::Close => {
                 if !self.panes.close() {
-                    self.notice = Some("the last pane stays open (q quits)");
+                    self.notice = Some("the last pane stays open (q quits)".to_string());
                 }
             }
             Command::Zoom => self.panes.toggle_zoom(),
@@ -401,6 +413,9 @@ impl<'a> Pager<'a> {
         if action == Action::ToggleMouse {
             self.mouse = !self.mouse;
             return true;
+        }
+        if self.links.is_some() {
+            return self.apply_to_links(action);
         }
         match self.contents.as_mut() {
             Some(contents) => {
@@ -424,12 +439,97 @@ impl<'a> Pager<'a> {
                     | Action::PreviousDocument
                     | Action::NextOrder
                     | Action::NextWindow
+                    | Action::FollowLink
+                    | Action::Back
                     | Action::ToggleMouse => {}
                 }
                 true
             }
             None => self.apply_to_document(action),
         }
+    }
+
+    /// Open the list of links of the focused document.
+    fn open_links(&mut self) {
+        let path = self.view().path().to_path_buf();
+        self.load(&path);
+        let Some(loaded) = self.documents.get(&path) else {
+            return;
+        };
+        let links = LinkList::new(&loaded.markdown, &path, self.book());
+        if links.is_empty() {
+            self.notice = Some("no links in this document".to_string());
+            return;
+        }
+        self.links = Some(links);
+    }
+
+    /// Apply `action` to the open link list; returns `false` once the reader asked to quit.
+    fn apply_to_links(&mut self, action: Action) -> bool {
+        let Some(links) = self.links.as_mut() else {
+            return true;
+        };
+        match action {
+            Action::LineDown => links.move_by(1),
+            Action::LineUp => links.move_by(-1),
+            Action::PageDown => links.move_by(LINK_PAGE),
+            Action::PageUp => links.move_by(-LINK_PAGE),
+            Action::Top => links.move_by(isize::MIN),
+            Action::Bottom => links.move_by(isize::MAX),
+            Action::Confirm => {
+                let target = links.selected().map(|(_, target)| target.clone());
+                self.links = None;
+                if let Some(target) = target {
+                    self.follow(target);
+                }
+            }
+            Action::FollowLink | Action::CloseContents => {
+                event!(target: "mdcat::book", Level::DEBUG, "Closing the link list");
+                self.links = None;
+            }
+            Action::Quit => return self.apply_to_document(action),
+            _ => {}
+        }
+        true
+    }
+
+    /// Go where a followed link leads: another document of the book, or say why not.
+    fn follow(&mut self, target: LinkTarget) {
+        match target {
+            LinkTarget::Document { index, .. } => {
+                let from = self.view().path().to_path_buf();
+                event!(target: "mdcat::book", Level::DEBUG, to = index, "Following a link");
+                if index != self.current() {
+                    self.panes.focused_mut().remember(from);
+                    self.open(index);
+                }
+            }
+            LinkTarget::SameDocument(anchor) => {
+                event!(target: "mdcat::book", Level::DEBUG, %anchor, "Link within the document");
+                self.notice = Some(format!("#{anchor}: sections are not jumped to"));
+            }
+            LinkTarget::External(url) => {
+                event!(target: "mdcat::book", Level::DEBUG, %url, "External link not opened");
+                self.notice = Some(format!("{url}: not opened from the pager"));
+            }
+            LinkTarget::Unresolved(path) => {
+                event!(target: "mdcat::book", Level::WARN, %path, "Link to a document outside the book");
+                self.notice = Some(format!("{path}: not a document of this book"));
+            }
+        }
+    }
+
+    /// Return to the document the focused pane followed a link from.
+    fn go_back(&mut self) {
+        while let Some(path) = self.panes.focused_mut().recall() {
+            let found = self.book().chapters.iter().position(|c| c.path == path);
+            if let Some(index) = found {
+                event!(target: "mdcat::book", Level::DEBUG, to = index, "Going back");
+                self.open(index);
+                return;
+            }
+        }
+        self.notice = Some("nowhere to go back to".to_string());
     }
 
     fn close_contents(&mut self) {
@@ -447,6 +547,8 @@ impl<'a> Pager<'a> {
             }
             Action::NextOrder => self.next_order(),
             Action::NextWindow => self.next_window(),
+            Action::FollowLink => self.open_links(),
+            Action::Back => self.go_back(),
             Action::CloseContents | Action::Confirm | Action::ToggleMouse => {}
             Action::Quit => {
                 event!(target: "mdcat::book", Level::DEBUG, "Quitting the pager");
@@ -471,7 +573,7 @@ impl<'a> Pager<'a> {
         let under = self.panes.pane_at(mouse.column, mouse.row);
         if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
             return match under {
-                Some(id) if self.contents.is_none() => {
+                Some(id) if self.contents.is_none() && self.links.is_none() => {
                     self.panes.focus_on(id);
                     true
                 }
@@ -482,6 +584,14 @@ impl<'a> Pager<'a> {
             return false;
         };
         event!(target: "mdcat::book", Level::TRACE, ?wheel, pane = ?under, "Wheel");
+        if let Some(links) = self.links.as_mut() {
+            match wheel {
+                Wheel::Up => links.move_by(-1),
+                Wheel::Down => links.move_by(1),
+                Wheel::Left | Wheel::Right => {}
+            }
+            return true;
+        }
         if let Some(contents) = self.contents.as_mut() {
             match wheel {
                 Wheel::Up => contents.move_by(-1),
@@ -593,6 +703,9 @@ impl<'a> Pager<'a> {
         }
         frame.render_widget(self.status_line(status.width), status);
         let current = self.current();
+        if let Some(links) = self.links.as_mut() {
+            links.render(&self.books[self.order], body, frame.buffer_mut());
+        }
         if let Some(contents) = self.contents.as_mut() {
             contents.render(
                 &self.books[self.order],
@@ -675,7 +788,7 @@ impl<'a> Pager<'a> {
                 Style::new().add_modifier(Modifier::BOLD),
             );
         }
-        if let Some(notice) = self.notice {
+        if let Some(notice) = self.notice.as_deref() {
             return Line::styled(
                 format!(" {notice}"),
                 Style::new().add_modifier(Modifier::BOLD),
@@ -812,6 +925,8 @@ fn move_within(view: &mut View, action: Action) {
         | Action::Confirm
         | Action::NextOrder
         | Action::NextWindow
+        | Action::FollowLink
+        | Action::Back
         | Action::ToggleMouse
         | Action::Quit => {}
     }
@@ -1444,7 +1559,7 @@ mod tests {
                 "{status:?}"
             );
             assert!(
-                status.ends_with("n/p file  N window  Tab contents  q quit "),
+                status.ends_with("n/p file  f links  b back  N window  Tab contents  q quit "),
                 "{status:?}"
             );
         });
@@ -1794,7 +1909,10 @@ mod tests {
     fn n_with_nothing_recent_says_so_and_n_is_ignored_in_the_contents() {
         with_pager(|pager| {
             pager.apply(Action::NextWindow);
-            assert_eq!(pager.notice, Some("no documents changed recently"));
+            assert_eq!(
+                pager.notice.as_deref(),
+                Some("no documents changed recently")
+            );
             assert_eq!(pager.recent.window().label(), "all");
         });
         with_recent_pager(None, |pager| {
@@ -1816,5 +1934,109 @@ mod tests {
             .unwrap();
         assert_eq!(nearest(&full, &none, &full.chapters[1].path), 0);
         assert_eq!(nearest(&full, &kept, Path::new("elsewhere.md")), 0);
+    }
+
+    fn titles(pager: &Pager<'_>) -> Vec<String> {
+        pager
+            .book()
+            .chapters
+            .iter()
+            .map(|c| c.title.clone())
+            .collect()
+    }
+
+    fn follow_nth(pager: &mut Pager<'_>, nth: usize) {
+        pager.apply(Action::FollowLink);
+        for _ in 0..nth {
+            pager.apply(Action::LineDown);
+        }
+        pager.apply(Action::Confirm);
+    }
+
+    #[test]
+    fn f_lists_the_links_and_enter_opens_a_document_of_the_book() {
+        with_pager_on("cross-links", |pager| {
+            let before = titles(pager);
+            pager.apply(Action::FollowLink);
+            let shown = screen(&draw(pager, 100, 14));
+            assert!(shown.contains("Links"), "{shown}");
+            assert!(shown.contains("the second"), "{shown}");
+            assert!(shown.contains("https://example.com/"), "{shown}");
+            assert!(shown.contains("not in the book"), "{shown}");
+            pager.apply(Action::Confirm);
+            assert!(pager.links.is_none());
+            assert_eq!(before[pager.current()], "Two");
+        });
+    }
+
+    #[test]
+    fn b_returns_through_the_followed_links_and_says_when_there_is_none() {
+        with_pager_on("cross-links", |pager| {
+            pager.apply(Action::Back);
+            assert_eq!(pager.notice.as_deref(), Some("nowhere to go back to"));
+            follow_nth(pager, 0);
+            assert_eq!(pager.current(), 1);
+            pager.apply(Action::Back);
+            assert_eq!(pager.current(), 0);
+            pager.apply(Action::Back);
+            assert_eq!(pager.current(), 0);
+        });
+    }
+
+    #[test]
+    fn a_link_with_an_anchor_opens_its_document() {
+        with_pager_on("cross-links", |pager| {
+            follow_nth(pager, 1);
+            assert_eq!(pager.current(), 1);
+        });
+    }
+
+    #[test]
+    fn external_and_unresolved_links_only_show_a_message() {
+        with_pager_on("cross-links", |pager| {
+            follow_nth(pager, 2);
+            assert_eq!(pager.current(), 0);
+            let status = row(&draw(pager, 100, 10), 9);
+            assert!(status.contains("https://example.com/"), "{status:?}");
+            assert!(status.contains("not opened"), "{status:?}");
+            follow_nth(pager, 3);
+            assert_eq!(pager.current(), 0);
+            let status = row(&draw(pager, 100, 10), 9);
+            assert!(status.contains("README.md"), "{status:?}");
+        });
+    }
+
+    #[test]
+    fn the_link_list_closes_without_moving_and_quits() {
+        with_pager_on("cross-links", |pager| {
+            for close in [Action::FollowLink, Action::CloseContents] {
+                pager.apply(Action::FollowLink);
+                assert!(pager.links.is_some());
+                pager.apply(close);
+                assert!(pager.links.is_none());
+                assert_eq!(pager.current(), 0);
+            }
+            pager.apply(Action::FollowLink);
+            assert!(!pager.apply(Action::Quit));
+        });
+    }
+
+    #[test]
+    fn a_document_without_links_says_so() {
+        with_pager(|pager| {
+            pager.apply(Action::FollowLink);
+            assert!(pager.links.is_none());
+            assert_eq!(pager.notice.as_deref(), Some("no links in this document"));
+        });
+    }
+
+    #[test]
+    fn f_b_and_backspace_are_bound() {
+        assert_eq!(
+            action_for(press(KeyCode::Char('f'))),
+            Some(Action::FollowLink)
+        );
+        assert_eq!(action_for(press(KeyCode::Char('b'))), Some(Action::Back));
+        assert_eq!(action_for(press(KeyCode::Backspace)), Some(Action::Back));
     }
 }
