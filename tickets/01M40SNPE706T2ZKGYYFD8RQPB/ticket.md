@@ -2,7 +2,7 @@
 id = "01M40SNPE706T2ZKGYYFD8RQPB"
 title = "Follow relative links between documents inside the book"
 type = "story"
-category = "todo"
+category = "in-progress"
 priority = "low"
 points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
