@@ -2,7 +2,8 @@
 id = "01MA52F0EAGY1MA56J9FEHYXEV"
 title = "Contents polish: fold generated pages, group rows, shorter titles, demote historical docs"
 type = "story"
-category = "in-progress"
+category = "done"
+outcome = "done"
 priority = "medium"
 points = 5
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
