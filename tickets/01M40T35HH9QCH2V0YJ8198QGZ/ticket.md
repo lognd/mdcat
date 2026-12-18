@@ -2,7 +2,7 @@
 id = "01M40T35HH9QCH2V0YJ8198QGZ"
 title = "Report resource handler creation failure instead of unwrapping"
 type = "chore"
-category = "todo"
+category = "in-progress"
 priority = "low"
 points = 1
 reporter = "lognd"
