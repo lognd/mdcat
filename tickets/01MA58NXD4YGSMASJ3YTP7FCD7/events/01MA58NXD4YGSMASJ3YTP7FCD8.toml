@@ -1,0 +1,11 @@
+kind = "create"
+title = "Book-wide search from the contents overlay"
+type = "story"
+category = "todo"
+priority = "medium"
+points = 5
+scope = ["src/book/**"]
+body = "Follow-up of ~X6YMQG2: search every document of the book from the contents overlay and list the documents with matches. Not built in the first pass."
+at = "2026-12-18T19:04:52Z"
+actor = "lognd"
+rev = 1
