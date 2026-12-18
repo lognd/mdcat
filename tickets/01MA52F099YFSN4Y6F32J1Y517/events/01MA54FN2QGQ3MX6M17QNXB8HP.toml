@@ -1,0 +1,27 @@
+kind = "evidence"
+accepts = [4]
+captured_at = "2026-12-18T17:51:30Z"
+digest = "939077cb5858031a16aa3fcaf95324a0f6163bd128af3945f70199e8864b76e7"
+exit_code = 0
+head = "226f9f75c59df6b6d1df83702c9d7cebf05789c9"
+inline = '''
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.10s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID bafb7f80-cf79-4d30-8f71-2f9baaa70ff8 with nextest profile: default
+    Starting 1 test across 5 binaries (184 tests skipped)
+        PASS [   0.026s] mdcat::bin/mdcat book::contents::tests::documents_show_their_change_age_and_recent_ones_are_marked
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.035s] 1 test run: 1 passed, 184 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-j 2 -E 'test(documents_show_their_change_age)'"
+size = 695
+status = "measured"
+test_count = 1
+tests_digest = "736bcc04cf41308f10f846e6cd54b256b0ac5d6093c96ec66d0f1160fc13e6f1"
+at = "2026-12-18T17:51:30Z"
+actor = "lognd"
+rev = 1
