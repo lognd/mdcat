@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-10-03T11:51:28Z"
-updated = "2026-12-18T19:03:48Z"
+updated = "2026-12-18T19:04:14Z"
 persona = "a reader of long documentation sets"
 capability = "search the current document and the whole book for text"
 outcome_text = "I can find a passage in a long doc set"
@@ -21,7 +21,7 @@ bound = true
 
 [[acceptance]]
 text = "Given an active search, When the reader presses Enter, Then the search is kept and the match keys jump to the next and previous match"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given an active search being typed, When the reader presses Esc, Then the search is cancelled and the highlights go away"
