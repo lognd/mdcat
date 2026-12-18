@@ -1,0 +1,25 @@
+kind = "evidence"
+accepts = [2]
+captured_at = "2026-12-18T18:04:43Z"
+digest = "338bd184cbae487e90f6f4ddd7d90630703a38a330da443d8c2f39b6b65e4442"
+exit_code = 0
+head = "f34cf209d3d2dcfc28f8864148e2d8728e49a407"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID e6c58738-131a-4c49-bc3b-c8a3d787cb55 with nextest profile: default
+    Starting 1 test across 5 binaries (194 tests skipped)
+        PASS [   0.015s] mdcat::bin/mdcat book::contents::tests::directories_without_a_readme_get_a_heading
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.017s] 1 test run: 1 passed, 194 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "directories_without_a_readme"
+size = 575
+status = "measured"
+test_count = 1
+tests_digest = "2da77b938891aa39cb238f681fd1475223506f91bc779680fa8f51173618545e"
+at = "2026-12-18T18:04:43Z"
+actor = "lognd"
+rev = 1
