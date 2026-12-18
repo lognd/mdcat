@@ -1,0 +1,27 @@
+kind = "evidence"
+accepts = [3]
+captured_at = "2026-12-18T17:51:27Z"
+digest = "c3835f7cfa2eee90268028fccc31dd79eacb9dc9a540497d5fb1eba81200eedf"
+exit_code = 0
+head = "226f9f75c59df6b6d1df83702c9d7cebf05789c9"
+inline = '''
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.10s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID bf10624d-b3f0-438a-b05c-38405f3fd1ae with nextest profile: default
+    Starting 1 test across 5 binaries (184 tests skipped)
+        PASS [   0.289s] mdcat::bin/mdcat book::pager::tests::n_cycles_the_windows_and_the_status_line_names_the_active_one
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.291s] 1 test run: 1 passed, 184 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-j 2 -E 'test(n_cycles_the_windows)'"
+size = 695
+status = "measured"
+test_count = 1
+tests_digest = "79a83df32b048b72c71e9ee827117cd3e68f67233ee3bb4c3efbc64c9532e92c"
+at = "2026-12-18T17:51:27Z"
+actor = "lognd"
+rev = 1
