@@ -1,0 +1,9 @@
+kind = "cycle"
+op = "over-commit"
+ticket = "01MA52F0EAGY1MA56J9FEHYXEV"
+committed = 5
+text = "owner asked to finish all outstanding work"
+capacity = 2
+at = "2026-12-18T17:53:52Z"
+actor = "lognd"
+rev = 1
