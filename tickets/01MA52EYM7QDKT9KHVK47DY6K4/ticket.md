@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-12-18T17:16:12Z"
-updated = "2026-12-18T17:16:26Z"
+updated = "2026-12-18T17:26:50Z"
 scope = ["src/book/**", "tests/**", "FORK.md", "changelog.d/**"]
 
 [[acceptance]]
@@ -25,5 +25,5 @@ bound = false
 
 [[acceptance]]
 text = "Given both README.md and index.md that cover the directory, When the order is resolved, Then README.md comes first"
-bound = false
+bound = true
 +++
