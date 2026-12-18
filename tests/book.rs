@@ -130,7 +130,7 @@ fn run_pager_in_pty_answering(
     use std::time::{Duration, Instant};
 
     let command = format!(
-        "stty rows 24 cols 120; exec env -u TMUX -u TERM_PROGRAM TERM=xterm-256color {} {target}",
+        "stty rows 24 cols 140; exec env -u TMUX -u TERM_PROGRAM TERM=xterm-256color {} {target}",
         env!("CARGO_BIN_EXE_mdcat")
     );
     let mut child = Command::new("script")
