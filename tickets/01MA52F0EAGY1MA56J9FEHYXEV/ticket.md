@@ -8,7 +8,7 @@ points = 5
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-12-18T17:16:14Z"
-updated = "2026-12-18T18:04:43Z"
+updated = "2026-12-18T18:04:44Z"
 scope = ["src/book/**", "tests/**", "FORK.md", "changelog.d/**"]
 
 [[acceptance]]
@@ -21,7 +21,7 @@ bound = true
 
 [[acceptance]]
 text = "Given a very long or parenthetical title, When the contents is shown, Then it is shortened and duplicate titles gain their directory name"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given a Status header or Status column of historical or superseded, When documents are ordered inside a directory, Then those come after live ones and are dimmed"
