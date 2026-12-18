@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-12-18T17:16:12Z"
-updated = "2026-12-18T17:27:23Z"
+updated = "2026-12-18T17:27:24Z"
 scope = ["src/book/**", "tests/**", "FORK.md", "changelog.d/**"]
 
 [[acceptance]]
