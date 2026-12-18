@@ -7,7 +7,7 @@ priority = "low"
 points = 1
 reporter = "lognd"
 created = "2026-10-03T11:58:49Z"
-updated = "2026-12-18T18:26:08Z"
+updated = "2026-12-18T18:26:12Z"
 idempotency_key = "mdcat-upstream-todo-resource-handler"
 scope = ["src/main.rs"]
 
@@ -17,7 +17,7 @@ bound = true
 
 [[acceptance]]
 text = "Given the HTTP client builds, when mdcat renders a file, then behaviour is unchanged"
-bound = false
+bound = true
 +++
 
 Upstream's main.rs unwraps create_resource_handler with a bare TODO ("Handle this error properly"); a curl client build failure panics instead of exiting with an error message. Owned here so the TODO is tracked.
