@@ -1575,6 +1575,30 @@ mod tests {
         }
     }
 
+    // frob:ticket 01M40TVFCZEYX285E4WWM6PAX1
+    // frob:tests pulldown-cmark-mdcat/src/ratatui.rs::push_text_str
+    #[test]
+    fn push_text_str_renders_a_markdown_string() {
+        let syntax_set = two_face::syntax::extra_newlines();
+        let settings = Settings {
+            terminal_capabilities: TerminalProgram::Ansi.capabilities(),
+            terminal_size: TerminalSize::default(),
+            syntax_set: &syntax_set,
+            theme: Theme::default(),
+            syntax_theme: None,
+        };
+        let environment = Environment::for_local_directory(&std::env::temp_dir()).unwrap();
+        let text = push_text_str(
+            &settings,
+            &environment,
+            &crate::resources::NoopResourceHandler,
+            "# Title\n\nbody\n",
+        )
+        .unwrap();
+        assert!(text_content(&text).contains("Title"));
+        assert!(text_content(&text).contains("body"));
+    }
+
     #[test]
     fn accepts_zero_and_narrow_widths() {
         text_from_str("Hello **world**", 0).unwrap();
