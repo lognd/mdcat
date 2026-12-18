@@ -1,0 +1,55 @@
+kind = "evidence"
+accepts = [1, 2, 3]
+captured_at = "2026-12-18T17:27:23Z"
+digest = "7bfa53c46f9b09b9799adac9844a3b2a3654325fbf4c1ba5404721b7386f4e8a"
+exit_code = 0
+head = "027604903b70e47137084fbbbaf8dd2ab16aefb8"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 039ba8b5-c6df-4741-bad4-948ee7762415 with nextest profile: default
+    Starting 31 tests across 5 binaries (136 tests skipped)
+        PASS [   0.034s] mdcat::bin/mdcat book::order::index::tests::tables_and_lists_count_in_order_and_prose_links_do_not
+        PASS [   0.033s] mdcat::bin/mdcat book::order::index::tests::link_text_is_not_scanned_for_names
+        PASS [   0.034s] mdcat::bin/mdcat book::order::summary::tests::summary_links_come_out_depth_first
+        PASS [   0.034s] mdcat::bin/mdcat book::order::frontmatter::tests::reads_yaml_and_toml_weights
+        PASS [   0.035s] mdcat::bin/mdcat book::order::index::tests::bare_names_need_a_name_before_the_extension
+        PASS [   0.034s] mdcat::bin/mdcat book::order::natural::tests::dated_names_sort_chronologically
+        PASS [   0.044s] mdcat::bin/mdcat book::order::frontmatter::tests::ignores_weights_outside_frontmatter_nested_or_not_numbers
+        PASS [   0.043s] mdcat::bin/mdcat book::order::index::tests::links_anywhere_count_when_nothing_is_structured
+        PASS [   0.044s] mdcat::bin/mdcat book::order::index::tests::intro_banner_and_quote_links_do_not_reorder_a_table
+        PASS [   0.044s] mdcat::bin/mdcat book::order::natural::tests::numbers_compare_by_value
+        PASS [   0.047s] mdcat::bin/mdcat book::order::tests::a_listed_document_places_its_subdirectory_readme_first
+        PASS [   0.051s] mdcat::bin/mdcat book::order::natural::tests::case_is_ignored_but_order_stays_total
+        PASS [   0.021s] mdcat::bin/mdcat book::order::tests::a_readme_naming_too_little_is_not_an_index
+        PASS [   0.027s] mdcat::bin/mdcat book::order::tests::an_index_in_plain_string_order_reads_naturally
+        PASS [   0.019s] mdcat::bin/mdcat book::order::tests::index_file_target_is_read_as_the_index_of_its_directory
+        PASS [   0.027s] mdcat::bin/mdcat book::order::tests::directory_with_summary_uses_summary_order
+        PASS [   0.030s] mdcat::bin/mdcat book::order::tests::directory_without_summary_reads_readme_then_by_path
+        PASS [   0.024s] mdcat::bin/mdcat book::order::tests::frontmatter_weights_order_after_the_readme_and_before_the_rest
+        PASS [   0.033s] mdcat::bin/mdcat book::order::tests::every_directory_puts_its_index_first_and_sorts_naturally
+        PASS [   0.037s] mdcat::bin/mdcat book::order::tests::index_table_orders_its_directory_and_appends_the_rest
+        PASS [   0.041s] mdcat::bin/mdcat book::order::tests::index_order_takes_any_index_and_frontmatter_order_only_weights
+        PASS [   0.031s] mdcat::bin/mdcat book::order::tests::normalise_folds_current_and_parent_directories
+        PASS [   0.033s] mdcat::bin/mdcat book::order::tests::missing_target_is_an_error
+        PASS [   0.036s] mdcat::bin/mdcat book::order::tests::prose_and_banner_links_do_not_reorder_an_index_table
+        PASS [   0.037s] mdcat::bin/mdcat book::order::tests::readme_comes_before_an_index_that_covers_it
+        PASS [   0.033s] mdcat::bin/mdcat book::order::tests::readme_comes_before_index
+        PASS [   0.055s] mdcat::bin/mdcat book::order::tests::index_references_resolve_inside_the_directory_only
+        PASS [   0.033s] mdcat::bin/mdcat book::order::tests::summary_file_target_uses_summary_order
+        PASS [   0.040s] mdcat::bin/mdcat book::order::tests::path_order_ignores_summaries_indexes_and_weights
+        PASS [   0.037s] mdcat::bin/mdcat book::order::tests::summary_order_needs_a_summary
+        PASS [   0.076s] mdcat::bin/mdcat book::order::tests::alternatives_are_the_orders_that_apply_and_differ
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.113s] 31 tests run: 31 passed, 136 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-p mdcat -E 'test(book::order)'"
+size = 3890
+status = "measured"
+test_count = 31
+tests_digest = "7585b576e204d6bad8e6fd44577d3153637f13b94c3f56c6c72f6268a3f6a821"
+at = "2026-12-18T17:27:23Z"
+actor = "lognd"
+rev = 1
