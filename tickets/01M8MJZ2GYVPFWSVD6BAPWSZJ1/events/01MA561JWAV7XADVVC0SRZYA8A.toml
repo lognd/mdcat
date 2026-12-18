@@ -1,0 +1,27 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-12-18T18:18:03Z"
+digest = "53616fb28d98b383b849f30a9027dd8c56be384175bba4cf488abcabf0da1072"
+exit_code = 0
+head = "f3a8ceeb186006918acad6078b59aafc1e642bc5"
+inline = '''
+   Compiling pulldown-cmark-mdcat v2.20.2+lognd (<worktree>/pulldown-cmark-mdcat)
+   Compiling mdcat v2.20.2+lognd (<worktree>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 39.34s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID b876b141-8baf-474e-85d1-83c9b0755c43 with nextest profile: default
+    Starting 1 test across 5 binaries (195 tests skipped)
+        PASS [   2.496s] mdcat::book pager_acts_on_the_first_key_when_the_terminal_ignores_the_image_query
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   2.500s] 1 test run: 1 passed, 195 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "first_key"
+size = 703
+status = "measured"
+test_count = 1
+tests_digest = "67d771347fcb5b5ed859668e4dc1dc460068e74b8a3280e9f6c5a0a6f774b2e0"
+at = "2026-12-18T18:18:03Z"
+actor = "lognd"
+rev = 1
