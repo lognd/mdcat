@@ -1,0 +1,7 @@
+kind = "field"
+field = "acceptance"
+new = ["Given an open document, When the reader presses / and types text, Then matches highlight as they type and the status line shows the match count", "Given an active search, When the reader presses Enter, Then the search is kept and the match keys jump to the next and previous match", "Given an active search being typed, When the reader presses Esc, Then the search is cancelled and the highlights go away", "Given a document with no match, When the reader searches, Then the status line says no matches and nothing crashes"]
+moved = []
+at = "2026-12-18T18:53:55Z"
+actor = "lognd"
+rev = 1
