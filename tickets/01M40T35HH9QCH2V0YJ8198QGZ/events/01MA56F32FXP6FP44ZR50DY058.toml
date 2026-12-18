@@ -1,0 +1,25 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-12-18T18:26:08Z"
+digest = "9b2be60878e307f42071264ac05c465b7dea619676c5ba93674a879e3b24580a"
+exit_code = 0
+head = "0802627c5e6638c504dce8527232f41bce6233b6"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.05s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 7098bcce-24fc-4445-82eb-3db223ed13e9 with nextest profile: default
+    Starting 1 test across 5 binaries (196 tests skipped)
+        PASS [   0.024s] mdcat::bin/mdcat tests::resource_handler_error_message_includes_cause_chain
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.026s] 1 test run: 1 passed, 196 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "resource_handler_error_message"
+size = 568
+status = "measured"
+test_count = 1
+tests_digest = "1399a35afba95aff4012148a8e0cdd15bc19ac2d610142ba7e2bf33702eb3940"
+at = "2026-12-18T18:26:08Z"
+actor = "lognd"
+rev = 1
