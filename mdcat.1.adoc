@@ -139,6 +139,8 @@ It is never shown unless asked for.
 Each document shows how long ago it changed (`2h`, `3d`, `6w`), and documents changed within the last week are marked with `*`, even when no window is active.
 With a window active (kbd:[N] or `--since`) the table of contents lists only the changed documents.
 Change times come from git (the last commit touching the file; uncommitted and untracked edits count as changed now), or from file modification times outside a git repository.
+Pages marked as generated (a `GENERATED` first line or `generated: true` frontmatter) fold into one dim `N generated pages` row, and historical or superseded documents are dimmed and listed after live ones in their directory.
+kbd:[Right] unfolds the group row under the selection and kbd:[Left] folds it again; the group holding the current document starts unfolded.
 
 While it is open, kbd:[Up], kbd:[Down], kbd:[PgUp], kbd:[PgDn], kbd:[g] and kbd:[G] move the selection, kbd:[Enter] opens the selected document, and kbd:[Tab] or kbd:[Esc] close it without moving.
 
