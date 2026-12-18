@@ -1,0 +1,29 @@
+kind = "evidence"
+accepts = [2]
+captured_at = "2026-12-18T18:04:34Z"
+digest = "f3c0b36f0dd33e4dcf2c83846be3bb329b177bacfe270a8dabf71e486a87016a"
+exit_code = 0
+head = "171c81211822ea288b4763c04b5443d0fc3e3c6c"
+inline = '''
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID e5cd8ac5-1b50-4ef0-9f4d-079b144593e0 with nextest profile: default
+    Starting 3 tests across 5 binaries (192 tests skipped)
+        PASS [   0.016s] mdcat::bin/mdcat book::order::marker::tests::status_headers_and_frontmatter_mark_historical_documents
+        PASS [   0.021s] mdcat::bin/mdcat book::contents::tests::historical_documents_are_dimmed
+        PASS [   0.024s] mdcat::bin/mdcat book::order::tests::historical_documents_come_after_live_ones_in_their_directory
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.026s] 3 tests run: 3 passed, 192 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "historical_documents"
+size = 920
+status = "measured"
+test_count = 3
+tests_digest = "bf1e87fe6e737ec8fc3df3a7a91ee4d333b51cd6dbac5fe08b530a7f13828b21"
+at = "2026-12-18T18:04:34Z"
+actor = "lognd"
+rev = 1
