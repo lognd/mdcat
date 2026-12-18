@@ -35,11 +35,12 @@ use tracing::{event, Level};
 use super::contents::Contents;
 use super::mouse::{self, Capture, Wheel};
 use super::panes::{self, Command, PaneId, Panes};
+use super::recent::{self, Recent};
 use super::view::View;
 use super::Book;
 
 /// The key hint at the right of the status line.
-const KEY_HINT: &str = "n/p file  Tab contents  q quit";
+const KEY_HINT: &str = "n/p file  N window  Tab contents  q quit";
 
 /// The status line while the pager waits for the key after Ctrl-b.
 const PREFIX_HINT: &str = "Ctrl-b:  % \" split   arrows/o focus   x close   z zoom";
@@ -113,6 +114,7 @@ pub(crate) enum Action {
     CloseContents,
     Confirm,
     NextOrder,
+    NextWindow,
     ToggleMouse,
     Quit,
 }
@@ -139,6 +141,7 @@ pub(crate) fn action_for(key: KeyEvent) -> Option<Action> {
         KeyCode::Esc => Action::CloseContents,
         KeyCode::Enter => Action::Confirm,
         KeyCode::Char('o') => Action::NextOrder,
+        KeyCode::Char('N') => Action::NextWindow,
         KeyCode::Char('m') => Action::ToggleMouse,
         _ => return None,
     };
@@ -154,8 +157,13 @@ struct Loaded<'a> {
 /// The pager over a book: which order is open, the documents read so far and the panes
 /// reading them.
 pub(crate) struct Pager<'a> {
-    /// The book in each order the reader can switch to; `order` picks the open one.
+    /// The book in each order the reader can switch to, restricted to the active window;
+    /// `order` picks the open one.
     books: Vec<Book>,
+    /// The same books with every document, whatever the window.
+    full: Vec<Book>,
+    /// When documents changed and the window the book is restricted to.
+    recent: Recent,
     order: usize,
     /// Whether `books` holds every alternative order yet; they are resolved on first demand.
     alternatives_known: bool,
@@ -179,6 +187,7 @@ impl<'a> Pager<'a> {
     /// Create a pager on the first document of `book`, rendering like `settings`.
     pub(crate) fn new(
         book: Book,
+        recent: Recent,
         settings: &Settings<'a>,
         resource_handler: &'a dyn ResourceUrlHandler,
         options: PagerOptions,
@@ -193,9 +202,12 @@ impl<'a> Pager<'a> {
                 Some(picker) => ImageMode::Picker(picker.clone()),
                 None => ImageMode::TextOnly,
             });
-        let panes = Panes::new(View::new(book.chapters[0].path.clone()));
+        let visible = recent.visible(&book).unwrap_or_else(|| book.clone());
+        let panes = Panes::new(View::new(visible.chapters[0].path.clone()));
         Pager {
-            books: vec![book],
+            books: vec![visible],
+            full: vec![book],
+            recent,
             order: 0,
             alternatives_known: false,
             render_options,
@@ -245,26 +257,46 @@ impl<'a> Pager<'a> {
         self.panes.focused_mut().show(index, &chapter.path);
     }
 
+    /// Rebuild `books` from `full` for the active window and put every pane on the document
+    /// nearest the one it was reading.
+    fn refilter(&mut self) {
+        self.books = self
+            .full
+            .iter()
+            .map(|full| {
+                self.recent.visible(full).unwrap_or_else(|| {
+                    event!(
+                        target: "mdcat::book",
+                        Level::WARN,
+                        order = ?full.order,
+                        "No document in the window {}; showing the whole book",
+                        self.recent.window().label()
+                    );
+                    full.clone()
+                })
+            })
+            .collect();
+        let (full, kept) = (&self.full[self.order], &self.books[self.order]);
+        for view in self.panes.all_mut() {
+            let index = nearest(full, kept, view.path());
+            view.show(index, &kept.chapters[index].path);
+        }
+    }
+
     /// Switch the book to its next order that applies, every pane staying on its document.
     fn next_order(&mut self) {
         if !self.alternatives_known {
-            self.books = self.book().alternatives();
+            self.full = self.full[self.order].alternatives();
             self.order = 0;
             self.alternatives_known = true;
+            self.refilter();
         }
         if self.books.len() < 2 {
             event!(target: "mdcat::book", Level::DEBUG, "No other order applies");
             return;
         }
         self.order = (self.order + 1) % self.books.len();
-        let chapters = &self.books[self.order].chapters;
-        for view in self.panes.all_mut() {
-            let index = chapters
-                .iter()
-                .position(|chapter| chapter.path == view.path())
-                .unwrap_or(0);
-            view.show(index, &chapters[index].path);
-        }
+        self.refilter();
         event!(
             target: "mdcat::book",
             Level::DEBUG,
@@ -272,6 +304,33 @@ impl<'a> Pager<'a> {
             current = self.current(),
             "Switched order to {}",
             self.book().order_label()
+        );
+    }
+
+    /// Restrict the book to the next window of time that has documents in it, wrapping round
+    /// to all of them.
+    fn next_window(&mut self) {
+        let full = &self.full[self.order];
+        let count = |window: &recent::Window| {
+            full.chapters
+                .iter()
+                .filter(|chapter| window.keeps(&self.recent.changes, &chapter.path))
+                .count()
+        };
+        let Some(next) = recent::next_window(&self.recent.windows, self.recent.active, count)
+        else {
+            event!(target: "mdcat::book", Level::DEBUG, "No other window has documents");
+            self.notice = Some("no documents changed recently");
+            return;
+        };
+        self.recent.active = next;
+        self.refilter();
+        event!(
+            target: "mdcat::book",
+            Level::DEBUG,
+            window = %self.recent.window().label(),
+            documents = self.book().chapters.len(),
+            "Switched window"
         );
     }
 
@@ -352,6 +411,7 @@ impl<'a> Pager<'a> {
                     | Action::PanRight
                     | Action::PanLeft
                     | Action::NextOrder
+                    | Action::NextWindow
                     | Action::ToggleMouse => {}
                 }
                 true
@@ -374,6 +434,7 @@ impl<'a> Pager<'a> {
                 self.contents = Some(Contents::new(self.current(), self.book()));
             }
             Action::NextOrder => self.next_order(),
+            Action::NextWindow => self.next_window(),
             Action::CloseContents | Action::Confirm | Action::ToggleMouse => {}
             Action::Quit => {
                 event!(target: "mdcat::book", Level::DEBUG, "Quitting the pager");
@@ -516,7 +577,13 @@ impl<'a> Pager<'a> {
         frame.render_widget(self.status_line(status.width), status);
         let current = self.current();
         if let Some(contents) = self.contents.as_mut() {
-            contents.render(&self.books[self.order], current, body, frame.buffer_mut());
+            contents.render(
+                &self.books[self.order],
+                &self.recent,
+                current,
+                body,
+                frame.buffer_mut(),
+            );
         }
     }
 
@@ -567,6 +634,16 @@ impl<'a> Pager<'a> {
         }
     }
 
+    /// The active window and how many documents it keeps, like `all (17)` or `last 1w (3 of 17)`.
+    fn window_label(&self) -> String {
+        let total = self.full[self.order].chapters.len();
+        let kept = self.book().chapters.len();
+        match self.recent.window() {
+            recent::Window::All => format!("all ({total})"),
+            window => format!("{} ({kept} of {total})", window.label()),
+        }
+    }
+
     /// The status line: while a pane command is awaited or was refused, that; else the focused
     /// pane's title, position, pan offset if any line is clipped, whether it is zoomed and the
     /// mouse released, order source and progress, then the key hint.
@@ -597,10 +674,11 @@ impl<'a> Pager<'a> {
         };
         let released = if self.mouse { "" } else { "   mouse off" };
         let left = format!(
-            " {}   {}/{}{pan}{zoomed}{released}   {}   {}",
+            " {}   {}/{}{pan}{zoomed}{released}   {}   {}   {}",
             chapter.title,
             view.current() + 1,
             book.chapters.len(),
+            self.window_label(),
             book.order_label(),
             self.progress()
         );
@@ -658,6 +736,38 @@ impl<'a> Pager<'a> {
     }
 }
 
+/// The index in `kept` of the document to show for a pane that was reading `path`: that
+/// document if `kept` has it, else the next one of `full` that it has, else the previous one,
+/// else the first.
+fn nearest(full: &Book, kept: &Book, path: &Path) -> usize {
+    let position = |wanted: &Path| {
+        kept.chapters
+            .iter()
+            .position(|chapter| chapter.path == wanted)
+    };
+    if let Some(index) = position(path) {
+        return index;
+    }
+    let Some(at) = full
+        .chapters
+        .iter()
+        .position(|chapter| chapter.path == path)
+    else {
+        return 0;
+    };
+    let (before, after) = full.chapters.split_at(at);
+    after
+        .iter()
+        .find_map(|chapter| position(&chapter.path))
+        .or_else(|| {
+            before
+                .iter()
+                .rev()
+                .find_map(|chapter| position(&chapter.path))
+        })
+        .unwrap_or(0)
+}
+
 /// Whether `key` is Ctrl-C, which quits even after the pane prefix.
 fn is_quit_chord(key: KeyEvent) -> bool {
     key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL)
@@ -680,6 +790,7 @@ fn move_within(view: &mut View, action: Action) {
         | Action::CloseContents
         | Action::Confirm
         | Action::NextOrder
+        | Action::NextWindow
         | Action::ToggleMouse
         | Action::Quit => {}
     }
@@ -741,6 +852,7 @@ fn image_picker(images: PagerImages) -> Option<ImagePicker> {
 /// Page through `book` on the terminal until the reader quits, restoring the terminal after.
 pub fn run(
     book: Book,
+    recent: Recent,
     settings: &Settings<'_>,
     resource_handler: &dyn ResourceUrlHandler,
     options: PagerOptions,
@@ -757,7 +869,7 @@ pub fn run(
     // Probe for images before capturing, so that mouse reports cannot mix into the answers.
     let picker = image_picker(options.images);
     let mut capture = Capture::new(io::stdout());
-    let result = Pager::new(book, settings, resource_handler, options, picker)
+    let result = Pager::new(book, recent, settings, resource_handler, options, picker)
         .event_loop(&mut terminal, &mut capture);
     drop(capture);
     let restored = ratatui::try_restore();
@@ -779,6 +891,7 @@ mod tests {
 
     use mdcat::args::BookOrder;
 
+    use super::recent::Changes;
     use super::*;
 
     fn book() -> Book {
@@ -847,6 +960,10 @@ mod tests {
         terminal.backend().buffer().clone()
     }
 
+    fn no_recent() -> Recent {
+        Recent::new(Changes::default(), None)
+    }
+
     fn with_pager(test: impl FnOnce(&mut Pager<'_>)) {
         with_pager_on("long", test);
     }
@@ -855,7 +972,14 @@ mod tests {
         let book = fixture_book(fixture);
         let syntax_set = two_face::syntax::extra_newlines();
         let settings = settings(&syntax_set);
-        let mut pager = Pager::new(book, &settings, &NoopResourceHandler, options(), None);
+        let mut pager = Pager::new(
+            book,
+            no_recent(),
+            &settings,
+            &NoopResourceHandler,
+            options(),
+            None,
+        );
         test(&mut pager);
     }
 
@@ -886,6 +1010,7 @@ mod tests {
             (KeyCode::Esc, Action::CloseContents),
             (KeyCode::Enter, Action::Confirm),
             (KeyCode::Char('o'), Action::NextOrder),
+            (KeyCode::Char('N'), Action::NextWindow),
             (KeyCode::Char('m'), Action::ToggleMouse),
         ];
         for (code, action) in cases {
@@ -1219,14 +1344,14 @@ mod tests {
     #[test]
     fn status_line_shows_title_position_order_percent_and_hint() {
         with_pager(|pager| {
-            let buffer = draw(pager, 80, 10);
+            let buffer = draw(pager, 120, 10);
             let status = row(&buffer, 9);
             assert!(
-                status.starts_with(" First chapter   1/2   README + by path   0%"),
+                status.starts_with(" First chapter   1/2   all (2)   README + by path   0%"),
                 "{status:?}"
             );
             assert!(
-                status.ends_with("n/p file  Tab contents  q quit "),
+                status.ends_with("n/p file  N window  Tab contents  q quit "),
                 "{status:?}"
             );
         });
@@ -1239,14 +1364,14 @@ mod tests {
             pager.apply(Action::PageDown);
             let status = row(&draw(pager, 80, 10), 9);
             assert!(
-                status.contains("   1/2   README + by path   "),
+                status.contains("   1/2   all (2)   README + by path   "),
                 "{status:?}"
             );
             assert!(!status.contains("(END)"), "{status:?}");
             pager.apply(Action::Bottom);
             let status = row(&draw(pager, 80, 10), 9);
             assert!(
-                status.contains("README + by path   (END) -> Second chapter"),
+                status.contains("all (2)   README + by path   (END) -> Second chapter"),
                 "{status:?}"
             );
         });
@@ -1260,7 +1385,7 @@ mod tests {
             pager.apply(Action::Bottom);
             let status = row(&draw(pager, 80, 10), 9);
             assert!(
-                status.contains("2/2   README + by path   (END) "),
+                status.contains("2/2   all (2)   README + by path   (END) "),
                 "{status:?}"
             );
             assert!(!status.contains("->  "), "{status:?}");
@@ -1300,7 +1425,14 @@ mod tests {
             margin: true,
             ..options()
         };
-        let pager = Pager::new(book, &settings, &NoopResourceHandler, options, None);
+        let pager = Pager::new(
+            book,
+            no_recent(),
+            &settings,
+            &NoopResourceHandler,
+            options,
+            None,
+        );
         let area = pager.content_area(Rect::new(0, 0, 100, 9));
         assert_eq!(area, Rect::new(2, 0, 20, 9));
         let area = pager.content_area(Rect::new(0, 0, 1, 9));
@@ -1316,7 +1448,14 @@ mod tests {
             max_columns: max_columns(None),
             ..options()
         };
-        let mut pager = Pager::new(book, &settings, &NoopResourceHandler, options, None);
+        let mut pager = Pager::new(
+            book,
+            no_recent(),
+            &settings,
+            &NoopResourceHandler,
+            options,
+            None,
+        );
         assert_eq!(
             pager.content_area(Rect::new(0, 0, 200, 9)),
             Rect::new(0, 0, 200, 9)
@@ -1405,14 +1544,21 @@ mod tests {
         let book = fixture_book("index-table");
         let syntax_set = two_face::syntax::extra_newlines();
         let settings = settings(&syntax_set);
-        let mut pager = Pager::new(book, &settings, &NoopResourceHandler, options(), None);
+        let mut pager = Pager::new(
+            book,
+            no_recent(),
+            &settings,
+            &NoopResourceHandler,
+            options(),
+            None,
+        );
         pager.apply(Action::NextDocument);
         draw(&mut pager, 30, 4);
         pager.apply(Action::LineDown);
         assert_eq!(pager.view().path().file_name().unwrap(), "goals.md");
         let status = row(&draw(&mut pager, 120, 4), 3);
         assert!(
-            status.contains("2/10   README.md, by path +3 unlisted"),
+            status.contains("2/10   all (10)   README.md, by path +3 unlisted"),
             "{status:?}"
         );
 
@@ -1420,7 +1566,10 @@ mod tests {
         assert_eq!(pager.view().path().file_name().unwrap(), "goals.md");
         assert_eq!(pager.current(), 4);
         let status = row(&draw(&mut pager, 120, 4), 3);
-        assert!(status.contains("5/10   README + by path"), "{status:?}");
+        assert!(
+            status.contains("5/10   all (10)   README + by path"),
+            "{status:?}"
+        );
 
         pager.apply(Action::NextOrder);
         assert_eq!(pager.current(), 1);
@@ -1469,5 +1618,110 @@ mod tests {
         assert_eq!(max_columns(None), u16::MAX);
         assert_eq!(max_columns(Some(0)), u16::MAX);
         assert_eq!(max_columns(Some(100)), 100);
+    }
+
+    /// Run `test` on the `long` fixture (README.md, second.md) with README.md old and
+    /// second.md changed an hour ago.
+    fn with_recent_pager(since: Option<&str>, test: impl FnOnce(&mut Pager<'_>)) {
+        let book = fixture_book("long");
+        let ages: Vec<(String, i64)> = book
+            .chapters
+            .iter()
+            .map(|chapter| {
+                let recent = chapter.path.ends_with("second.md");
+                (
+                    chapter.path.to_string_lossy().into_owned(),
+                    if recent { 3600 } else { 90 * 86400 },
+                )
+            })
+            .collect();
+        let ages: Vec<(&str, i64)> = ages
+            .iter()
+            .map(|(path, age)| (path.as_str(), *age))
+            .collect();
+        let changes = Changes::from_ages(100 * 86400, &ages);
+        let recent = Recent::new(changes, since.map(recent::Since::parse));
+        let syntax_set = two_face::syntax::extra_newlines();
+        let settings = settings(&syntax_set);
+        let mut pager = Pager::new(
+            book,
+            recent,
+            &settings,
+            &NoopResourceHandler,
+            options(),
+            None,
+        );
+        test(&mut pager);
+    }
+
+    #[test]
+    fn n_cycles_the_windows_and_the_status_line_names_the_active_one() {
+        with_recent_pager(None, |pager| {
+            let status = |pager: &Pager<'_>| {
+                pager
+                    .status_line(200)
+                    .spans
+                    .iter()
+                    .map(|span| span.content.to_string())
+                    .collect::<String>()
+            };
+            assert!(status(pager).contains("all (2)"), "{}", status(pager));
+            pager.apply(Action::NextWindow);
+            assert_eq!(pager.book().chapters.len(), 1);
+            assert!(
+                status(pager).contains("last 1d (1 of 2)"),
+                "{}",
+                status(pager)
+            );
+            // The pane that was on README.md moved to the nearest document that is kept.
+            assert!(pager.book().chapters[pager.current()]
+                .path
+                .ends_with("second.md"));
+            pager.apply(Action::NextWindow);
+            assert!(status(pager).contains("last 1w (1 of 2)"));
+            pager.apply(Action::NextWindow);
+            pager.apply(Action::NextWindow);
+            assert!(status(pager).contains("all (2)"));
+            assert_eq!(pager.book().chapters.len(), 2);
+        });
+    }
+
+    #[test]
+    fn a_since_window_opens_the_book_filtered_and_cycling_returns_to_all() {
+        with_recent_pager(Some("3d"), |pager| {
+            assert_eq!(pager.book().chapters.len(), 1);
+            assert_eq!(pager.recent.window().label(), "since 3d");
+            pager.apply(Action::NextWindow);
+            assert_eq!(pager.recent.window().label(), "all");
+            assert_eq!(pager.book().chapters.len(), 2);
+        });
+    }
+
+    #[test]
+    fn n_with_nothing_recent_says_so_and_n_is_ignored_in_the_contents() {
+        with_pager(|pager| {
+            pager.apply(Action::NextWindow);
+            assert_eq!(pager.notice, Some("no documents changed recently"));
+            assert_eq!(pager.recent.window().label(), "all");
+        });
+        with_recent_pager(None, |pager| {
+            pager.apply(Action::ToggleContents);
+            pager.apply(Action::NextWindow);
+            assert_eq!(pager.recent.window().label(), "all");
+        });
+    }
+
+    #[test]
+    fn panes_move_to_the_nearest_kept_document() {
+        let full = fixture_book("long");
+        let kept = full
+            .filtered(|chapter| chapter.path.ends_with("second.md"))
+            .unwrap();
+        assert_eq!(nearest(&full, &kept, &full.chapters[0].path), 0);
+        let none = full
+            .filtered(|chapter| chapter.path.ends_with("README.md"))
+            .unwrap();
+        assert_eq!(nearest(&full, &none, &full.chapters[1].path), 0);
+        assert_eq!(nearest(&full, &kept, Path::new("elsewhere.md")), 0);
     }
 }

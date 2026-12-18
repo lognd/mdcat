@@ -493,7 +493,49 @@ fn main() {
             eprintln!("Error: --watch cannot be combined with reading a book");
             std::process::exit(1);
         }
-        let filenames = book.as_ref().map_or(filenames, book::Book::filenames);
+        if book.is_none() && args.since.is_some() {
+            eprintln!("Error: --since only applies when reading a book");
+            std::process::exit(1);
+        }
+        let is_tty = std::io::IsTerminal::is_terminal(&std::io::stdout());
+        // Change times are only worth asking git for when they are shown or filter the book.
+        let recent = match book.as_ref().filter(|_| is_tty || args.since.is_some()) {
+            Some(book) => {
+                let since = args.since.as_deref().map(book::recent::Since::parse);
+                match book::recent::Recent::collect(book, since, book::recent::now()) {
+                    Ok(recent) => Some(recent),
+                    Err(error) => {
+                        eprintln!("Error: {error}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            None => None,
+        };
+        let book = match (book, recent) {
+            (Some(book), Some(recent)) => match recent.visible(&book) {
+                Some(_) => Some((book, recent)),
+                None => {
+                    eprintln!(
+                        "No documents changed {} ({} documents in the book)",
+                        recent.window().label(),
+                        book.chapters.len()
+                    );
+                    std::process::exit(1);
+                }
+            },
+            (Some(book), None) => {
+                let recent = book::recent::Recent::new(Default::default(), None);
+                Some((book, recent))
+            }
+            (None, _) => None,
+        };
+        let filenames = match &book {
+            Some((book, recent)) => recent
+                .visible(book)
+                .map_or_else(Vec::new, |visible| visible.filenames()),
+            None => filenames,
+        };
 
         if args.watch && args.paginate() {
             eprintln!("Error: --watch cannot be combined with --paginate");
@@ -503,7 +545,6 @@ fn main() {
             eprintln!("Error: --watch requires exactly one file argument (not stdin)");
             std::process::exit(1);
         }
-        let is_tty = std::io::IsTerminal::is_terminal(&std::io::stdout());
         if args.watch && !is_tty {
             eprintln!("Error: --watch requires standard output to be a terminal");
             std::process::exit(1);
@@ -545,14 +586,20 @@ fn main() {
                 // frob:todo 01M40T35HH9QCH2V0YJ8198QGZ
                 // TODO: Handle this error properly
                 let resource_handler = create_resource_handler(resource_access).unwrap();
-                if let Some(book) = book_pager {
+                if let Some((book, recent)) = book_pager {
                     let options = book::PagerOptions {
                         max_columns: book::max_columns(columns),
                         margin,
                         tabs,
                         images: book::PagerImages::from_choice(image_protocol),
                     };
-                    match book::page(book.clone(), &settings, &resource_handler, options) {
+                    match book::page(
+                        book.clone(),
+                        recent.clone(),
+                        &settings,
+                        &resource_handler,
+                        options,
+                    ) {
                         Ok(()) => 0,
                         Err(error) => {
                             eprintln!("Error: {error:#}");

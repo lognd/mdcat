@@ -263,8 +263,9 @@ pub struct CommonArgs {
     #[arg(long, value_name = "COLUMNS")]
     pub tabs: Option<u16>,
     /// Read a set of documents in order, like a book: FILENAMES is a single directory or an
-    /// mdBook SUMMARY.md. The reading order comes from SUMMARY.md, else README.md first and the
-    /// other Markdown files by path. A single directory argument implies this flag.
+    /// mdBook SUMMARY.md. The reading order comes from SUMMARY.md, else an index document
+    /// (README.md or index.md), else frontmatter weights, else by path with README first. A
+    /// single directory argument implies this flag.
     #[arg(short = 'b', long)]
     pub book: bool,
     /// Where a book's reading order comes from: `auto` detects it per directory (SUMMARY.md,
@@ -273,6 +274,12 @@ pub struct CommonArgs {
     /// `~/.config/mdcat/config.toml`.
     #[arg(long, value_name = "ORDER")]
     pub order: Option<BookOrder>,
+    /// Read only the documents of a book changed since WHEN: a duration (`90m`, `12h`, `3d`,
+    /// `2w`), a date (`2026-12-01`, UTC) or a git revision (a revision keeps documents that differ
+    /// from it). Change times come from git, uncommitted edits counting as now, else from file
+    /// modification times. In the pager `N` cycles through other windows.
+    #[arg(long, value_name = "WHEN")]
+    pub since: Option<String>,
 }
 
 /// Where a book's reading order comes from.

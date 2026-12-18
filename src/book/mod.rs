@@ -13,6 +13,7 @@ mod mouse;
 pub(crate) mod order;
 mod pager;
 mod panes;
+pub mod recent;
 mod view;
 
 pub use order::Book;

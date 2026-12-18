@@ -102,6 +102,8 @@ kbd:[Down], kbd:[Up]:: Scroll by one line.
 kbd:[PgDn], kbd:[Space], kbd:[PgUp]:: Scroll by a page.
 kbd:[g], kbd:[G]:: Go to the top or the bottom of the document.
 kbd:[Tab]:: Open the table of contents.
+kbd:[N]:: Cycle the window of recently changed documents: all documents, then those changed in the last day, week and 30 days (or since the `--since` point), skipping windows that keep nothing new.
+The status line names the window and its count, like `last 1w (3 of 17)`; kbd:[N] has no effect while the table of contents is open.
 kbd:[o]:: Switch to the next reading order that applies to the book (see `--order`), staying on the open document; every document keeps its scroll position.
 kbd:[m]:: Release the mouse, or capture it again; while it is released the status line says `mouse off`.
 kbd:[q], kbd:[Ctrl+C]:: Quit.
@@ -127,6 +129,10 @@ A pane is not split if either half would be smaller than 20 columns by 5 rows.
 The table of contents lists every document in reading order, indented by its nesting in `SUMMARY.md` (or its directory below the book), with the current document in bold and selected.
 Documents an index document left out are listed under an _Unlisted_ heading, which the selection skips.
 It is never shown unless asked for.
+Each document shows how long ago it changed (`2h`, `3d`, `6w`), and documents changed within the last week are marked with `*`, even when no window is active.
+With a window active (kbd:[N] or `--since`) the table of contents lists only the changed documents.
+Change times come from git (the last commit touching the file; uncommitted and untracked edits count as changed now), or from file modification times outside a git repository.
+
 While it is open, kbd:[Up], kbd:[Down], kbd:[PgUp], kbd:[PgDn], kbd:[g] and kbd:[G] move the selection, kbd:[Enter] opens the selected document, and kbd:[Tab] or kbd:[Esc] close it without moving.
 
 When standard output is not a terminal, mdcat renders every document of the book in reading order, as if they were given as ``FILE``s.
@@ -300,6 +306,13 @@ Also settable via `defaults.tabs` in `~/.config/mdcat/config.toml`.
     Read the single `DIRECTORY` or mdBook `SUMMARY.md` argument as a book, in reading order; see <<Reading a book>>.
     A single `DIRECTORY` argument implies this flag.
     Does not work with `--watch`.
+
+--since=_WHEN_::
+    Read only the documents of a book that changed since _WHEN_, in reading order; implies nothing is written to disk.
+    _WHEN_ is a duration (`90m`, `12h`, `3d`, `2w`), a date (`2026-12-01`), or a git revision (a tag, branch or commit), which keeps the documents changed after it.
+    Outside git, file modification times are used.
+    Uncommitted edits in a git repository count as changed now.
+    Needs a book; fails if no document changed in that window.
 
 [[order-option]]--order=_ORDER_::
     Where a book's reading order comes from; see <<Reading a book>>.

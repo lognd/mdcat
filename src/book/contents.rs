@@ -11,6 +11,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear, List, ListItem, ListState, StatefulWidget, Widget};
 
+use super::recent::{format_age, Recent, Window};
 use super::Book;
 
 /// Columns of indent per nesting level of a document.
@@ -18,6 +19,9 @@ const INDENT: usize = 2;
 
 /// The key hint on the bottom border of the overlay.
 const HINT: &str = " Enter open  Tab/Esc close ";
+
+/// The mark before a document that changed within the last week.
+const RECENT_MARK: char = '*';
 
 /// The heading above documents an index document left out.
 const UNLISTED_HEADING: &str = "Unlisted";
@@ -95,30 +99,70 @@ impl Contents {
     }
 
     /// Draw the overlay centred in `area` over whatever is there, highlighting the selection and
-    /// marking the `current` document.
-    pub(crate) fn render(&mut self, book: &Book, current: usize, area: Rect, buf: &mut Buffer) {
-        let items: Vec<ListItem<'_>> = self
+    /// marking the `current` document. Each document shows how long ago it changed, and a `*`
+    /// if that was within the last week; `recent` names the window the book is restricted to.
+    pub(crate) fn render(
+        &mut self,
+        book: &Book,
+        recent: &Recent,
+        current: usize,
+        area: Rect,
+        buf: &mut Buffer,
+    ) {
+        let entries: Vec<(String, String, Style)> = self
             .rows
             .iter()
-            .map(|row| {
-                let (depth, title, style) = match *row {
-                    Row::Unlisted(depth) => (
-                        depth,
-                        UNLISTED_HEADING,
-                        Style::new().add_modifier(Modifier::DIM | Modifier::ITALIC),
-                    ),
-                    Row::Chapter(index) => {
-                        let chapter = &book.chapters[index];
-                        let style = if index == current {
-                            Style::new().add_modifier(Modifier::BOLD)
-                        } else {
-                            Style::new()
-                        };
-                        (chapter.depth, chapter.title.as_str(), style)
-                    }
+            .map(|row| match *row {
+                Row::Unlisted(depth) => (
+                    format!("  {}{UNLISTED_HEADING}", " ".repeat(depth * INDENT)),
+                    String::new(),
+                    Style::new().add_modifier(Modifier::DIM | Modifier::ITALIC),
+                ),
+                Row::Chapter(index) => {
+                    let chapter = &book.chapters[index];
+                    let style = if index == current {
+                        Style::new().add_modifier(Modifier::BOLD)
+                    } else {
+                        Style::new()
+                    };
+                    let mark = if recent.changes.is_recent(&chapter.path) {
+                        RECENT_MARK
+                    } else {
+                        ' '
+                    };
+                    let age = format_age(recent.changes.age(&chapter.path));
+                    (
+                        format!(
+                            "{mark} {}{}",
+                            " ".repeat(chapter.depth * INDENT),
+                            chapter.title
+                        ),
+                        age,
+                        style,
+                    )
+                }
+            })
+            .collect();
+        let left_width = entries
+            .iter()
+            .map(|(left, _, _)| Line::from(left.as_str()).width())
+            .max()
+            .unwrap_or(0);
+        let age_width = entries
+            .iter()
+            .map(|(_, age, _)| age.len())
+            .max()
+            .unwrap_or(0);
+        let items: Vec<ListItem<'_>> = entries
+            .iter()
+            .map(|(left, age, style)| {
+                let pad = left_width - Line::from(left.as_str()).width();
+                let text = if age_width == 0 {
+                    format!("{left}{} ", " ".repeat(pad))
+                } else {
+                    format!("{left}{}  {age:>age_width$} ", " ".repeat(pad))
                 };
-                let text = format!(" {}{title} ", " ".repeat(depth * INDENT));
-                ListItem::new(Line::styled(text, style))
+                ListItem::new(Line::styled(text, *style))
             })
             .collect();
         let widest = items.iter().map(ListItem::width).max().unwrap_or(0);
@@ -126,11 +170,15 @@ impl Contents {
         self.view_height = popup.height.saturating_sub(2);
 
         let block = Block::bordered()
-            .title(format!(
-                " Contents {}/{} ",
-                current + 1,
-                book.chapters.len()
-            ))
+            .title(match recent.window() {
+                Window::All => format!(" Contents {}/{} ", current + 1, book.chapters.len()),
+                window => format!(
+                    " Contents {}/{} ({}) ",
+                    current + 1,
+                    book.chapters.len(),
+                    window.label()
+                ),
+            })
             .title_bottom(HINT);
         let list = List::new(items)
             .block(block)
@@ -166,6 +214,7 @@ mod tests {
     use mdcat::args::BookOrder;
 
     use crate::book::order::{Chapter, OrderSource};
+    use crate::book::recent::{Changes, Since};
 
     /// A book of `unlisted.len()` documents, the ones flagged true unlisted.
     fn book(unlisted: &[bool]) -> Book {
@@ -218,7 +267,13 @@ mod tests {
         assert_eq!(contents.selected(), 3);
 
         let mut buffer = Buffer::empty(Rect::new(0, 0, 40, 12));
-        contents.render(&book, 1, buffer.area, &mut buffer);
+        contents.render(
+            &book,
+            &Recent::new(Changes::default(), None),
+            1,
+            buffer.area,
+            &mut buffer,
+        );
         let screen: String = (0..12)
             .map(|y| (0..40).map(|x| buffer[(x, y)].symbol()).collect::<String>() + "\n")
             .collect();
@@ -241,5 +296,51 @@ mod tests {
             Rect::new(1, 1, 78, 22)
         );
         assert_eq!(centred(Rect::new(0, 0, 2, 2), 20, 4), Rect::new(0, 0, 2, 2));
+    }
+
+    #[test]
+    fn documents_show_their_change_age_and_recent_ones_are_marked() {
+        let book = book(&[false; 3]);
+        let changes = Changes::from_ages(
+            100 * 86400,
+            &[
+                ("0.md", 2 * 3600),
+                ("1.md", 3 * 86400),
+                ("2.md", 30 * 86400),
+            ],
+        );
+        let recent = Recent::new(changes, None);
+        let mut contents = Contents::new(0, &book);
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 40, 10));
+        contents.render(&book, &recent, 0, buffer.area, &mut buffer);
+        let screen: Vec<String> = (0..10)
+            .map(|y| (0..40).map(|x| buffer[(x, y)].symbol()).collect::<String>())
+            .collect();
+        let line = |title: &str| {
+            screen
+                .iter()
+                .find(|line| line.contains(title))
+                .unwrap()
+                .trim()
+        };
+        assert!(
+            line("Doc 0").contains("* Doc 0") && line("Doc 0").contains("2h"),
+            "{screen:?}"
+        );
+        assert!(line("Doc 1").contains("* Doc 1") && line("Doc 1").contains("3d"));
+        assert!(!line("Doc 2").contains('*') && line("Doc 2").contains("4w"));
+    }
+
+    #[test]
+    fn the_title_names_a_window_other_than_all() {
+        let book = book(&[false; 2]);
+        let recent = Recent::new(Changes::default(), Some(Since::parse("3d")));
+        let mut contents = Contents::new(0, &book);
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 40, 8));
+        contents.render(&book, &recent, 0, buffer.area, &mut buffer);
+        let screen: String = (0..8)
+            .map(|y| (0..40).map(|x| buffer[(x, y)].symbol()).collect::<String>() + "\n")
+            .collect();
+        assert!(screen.contains("(since 3d)"), "{screen}");
     }
 }

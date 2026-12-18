@@ -50,6 +50,7 @@ On a terminal a book opens in a built-in pager:
 | <kbd>Up</kbd>/<kbd>Down</kbd>, <kbd>PgUp</kbd>/<kbd>PgDn</kbd>, <kbd>Space</kbd> | scroll |
 | <kbd>g</kbd>/<kbd>G</kbd> | top or bottom of the document |
 | <kbd>Tab</kbd> | table of contents: arrows and <kbd>Enter</kbd> jump, <kbd>Tab</kbd>/<kbd>Esc</kbd> close |
+| <kbd>N</kbd> | cycle windows of recently changed documents (all, 1d, 1w, 30d) |
 | <kbd>o</kbd> | switch to the next reading order that applies |
 | wheel, touchpad | scroll and pan; never changes document |
 | <kbd>m</kbd> | release or capture the mouse (<kbd>Shift</kbd>+drag selects while captured) |
@@ -63,6 +64,11 @@ Documents fill the width of the terminal unless `--columns` (or `defaults.column
 Each document remembers where you left it. A status line shows the document's title, its position
 in the book, where the order came from, and how far down you are, with `(END) -> next title` at
 the bottom of a document. Inline images render on kitty, iTerm2 and sixel terminals.
+
+`mdcat --book DIR --since 1w` reads only the documents changed in the last week (a duration, a date
+or a git revision; file mtimes outside git; uncommitted edits count as now). The Tab contents shows
+each document's change age, marks those changed within a week with `*`, and lists only the changed
+documents while a window is active.
 
 The full reference is the `Reading a book` section of `man 1 mdcat` ([mdcat.1.adoc](mdcat.1.adoc)).
 

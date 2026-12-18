@@ -233,6 +233,20 @@ impl Book {
             .count()
     }
 
+    /// The book with only the chapters `keep` accepts, in the same order; `None` if none remain.
+    pub fn filtered(&self, keep: impl Fn(&Chapter) -> bool) -> Option<Book> {
+        let chapters: Vec<Chapter> = self
+            .chapters
+            .iter()
+            .filter(|chapter| keep(chapter))
+            .cloned()
+            .collect();
+        (!chapters.is_empty()).then(|| Book {
+            chapters,
+            ..self.clone()
+        })
+    }
+
     /// The book's documents in reading order, as file names for [`mdcat::process_file`].
     pub fn filenames(&self) -> Vec<String> {
         self.chapters

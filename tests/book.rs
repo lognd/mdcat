@@ -112,7 +112,7 @@ fn run_pager_in_pty(target: &str, keys: &[u8]) -> Option<(std::process::ExitStat
     use std::time::{Duration, Instant};
 
     let command = format!(
-        "stty rows 24 cols 80; exec env -u TMUX -u TERM_PROGRAM TERM=xterm-256color {} {target}",
+        "stty rows 24 cols 120; exec env -u TMUX -u TERM_PROGRAM TERM=xterm-256color {} {target}",
         env!("CARGO_BIN_EXE_mdcat")
     );
     let mut child = Command::new("script")
@@ -249,4 +249,105 @@ fn book_order_config_default_is_used_and_overridable() {
     assert_in_order(&overridden, &SUMMARY_ORDER);
     assert!(!stdout(&overridden).contains("never read"));
     std::fs::remove_dir_all(&config_dir).unwrap();
+}
+
+/// Run git in `dir` with fixed author and committer dates (seconds since the epoch).
+fn git(dir: &std::path::Path, date: Option<i64>, args: &[&str]) {
+    let mut command = Command::new("git");
+    command
+        .current_dir(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(args);
+    if let Some(date) = date {
+        let date = format!("{date} +0000");
+        command
+            .env("GIT_AUTHOR_DATE", &date)
+            .env("GIT_COMMITTER_DATE", &date);
+    }
+    let output = command.output().unwrap();
+    assert!(output.status.success(), "git {args:?}: {output:?}");
+}
+
+/// A temporary git book whose `old.md` was committed long ago, `mid.md` ten days ago and
+/// `fresh.md` is an uncommitted edit; `SUMMARY.md` lists them in that order.
+fn recent_book(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("mdcat-since-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    git(&dir, None, &["init", "-q"]);
+    let write = |file: &str, text: &str| std::fs::write(dir.join(file), text).unwrap();
+    write(
+        "SUMMARY.md",
+        "# Summary\n\n- [Old](old.md)\n- [Mid](mid.md)\n- [Fresh](fresh.md)\n",
+    );
+    write("old.md", "# Old\n\nOld words.\n");
+    write("fresh.md", "# Fresh\n\nFresh words.\n");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    git(&dir, Some(now - 100 * 86400), &["add", "."]);
+    git(
+        &dir,
+        Some(now - 100 * 86400),
+        &["commit", "-q", "-m", "old"],
+    );
+    write("mid.md", "# Mid\n\nMid words.\n");
+    git(&dir, Some(now - 10 * 86400), &["add", "mid.md"]);
+    git(&dir, Some(now - 10 * 86400), &["commit", "-q", "-m", "mid"]);
+    write("fresh.md", "# Fresh\n\nFresh words, edited.\n");
+    dir
+}
+
+#[test]
+fn since_keeps_only_recently_changed_documents_in_reading_order() {
+    let dir = recent_book("window");
+    let path = dir.to_str().unwrap();
+    let output = run_mdcat(&["--book", path, "--since", "1w"]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(stdout(&output).contains("Fresh words"));
+    assert!(!stdout(&output).contains("Mid words"));
+    assert!(!stdout(&output).contains("Old words"));
+
+    let output = run_mdcat(&["--book", path, "--since", "3w"]);
+    assert_in_order(&output, &["Mid words", "Fresh words"]);
+    assert!(!stdout(&output).contains("Old words"));
+
+    // A revision keeps what changed after it, uncommitted edits included.
+    let output = run_mdcat(&["--book", path, "--since", "HEAD~1"]);
+    assert_in_order(&output, &["Mid words", "Fresh words"]);
+    assert!(!stdout(&output).contains("Old words"));
+
+    let status = Command::new("git")
+        .current_dir(&dir)
+        .args(["status", "--porcelain"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        std::str::from_utf8(&status.stdout).unwrap().trim(),
+        "M fresh.md",
+        "--since must not write to the book"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn since_with_nothing_changed_explains_and_fails() {
+    let dir = recent_book("empty");
+    git(&dir, None, &["checkout", "-q", "--", "fresh.md"]);
+    let output = run_mdcat(&["--book", dir.to_str().unwrap(), "--since", "1d"]);
+    assert!(!output.status.success());
+    assert!(std::str::from_utf8(&output.stderr)
+        .unwrap()
+        .contains("No documents changed"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn since_without_a_book_is_an_error() {
+    let output = run_mdcat(&["--since", "1w", "README.md"]);
+    assert!(!output.status.success());
+    assert!(std::str::from_utf8(&output.stderr)
+        .unwrap()
+        .contains("--since only applies when reading a book"));
 }
