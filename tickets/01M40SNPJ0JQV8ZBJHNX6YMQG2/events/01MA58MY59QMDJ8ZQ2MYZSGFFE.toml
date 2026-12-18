@@ -1,0 +1,28 @@
+kind = "evidence"
+accepts = [3]
+captured_at = "2026-12-18T19:04:19Z"
+digest = "edba6ee13bb467e88e3460e40ea5042e72a18f454bc86184544e6a0a0bfaa887"
+exit_code = 0
+head = "365be316607b137c1a3aae29c177cab61a3f80c8"
+inline = '''
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 4b6b76a8-6539-4668-95f8-fb51464f9da5 with nextest profile: default
+    Starting 1 test across 5 binaries (224 tests skipped)
+        PASS [   0.213s] mdcat::bin/mdcat book::pager::tests::enter_keeps_the_search_and_escape_cancels_it
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.216s] 1 test run: 1 passed, 224 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "enter_keeps_the_search_and_escape_cancels_it"
+size = 730
+status = "measured"
+test_count = 1
+tests_digest = "23da106593a1e3d99c60d31f0ca06f1559b1b96ef0be440ad5de7449764f2443"
+at = "2026-12-18T19:04:19Z"
+actor = "lognd"
+rev = 1
