@@ -2,7 +2,8 @@
 id = "01M40SNPJ0JQV8ZBJHNX6YMQG2"
 title = "Search within the book pager"
 type = "story"
-category = "in-progress"
+category = "done"
+outcome = "done"
 priority = "low"
 points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
