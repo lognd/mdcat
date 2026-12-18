@@ -2,7 +2,7 @@
 id = "01MA52F099YFSN4Y6F32J1Y517"
 title = "Read only recently changed documents: --since, N key, change times in contents"
 type = "story"
-category = "todo"
+category = "in-progress"
 priority = "high"
 points = 5
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
