@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-10-03T12:12:05Z"
-updated = "2026-12-18T18:28:09Z"
+updated = "2026-12-18T18:38:28Z"
 persona = "a reader of long documentation sets"
 capability = "get the same rendering options in the book pager as in plain mdcat"
 outcome_text = "my config defaults apply whether I page a book or pipe it"
@@ -17,7 +17,7 @@ scope = ["pulldown-cmark-mdcat/src/ratatui.rs", "src/book/pager.rs", "src/main.r
 
 [[acceptance]]
 text = "Given the book pager is opened with --smart-punctuation, when a document holds straight quotes or dashes, then they render as typographic punctuation, as in a single-file render"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given the book pager is opened with --emoji, when a document holds :shortcode: text outside code, then it renders as the Unicode emoji and code is untouched"
