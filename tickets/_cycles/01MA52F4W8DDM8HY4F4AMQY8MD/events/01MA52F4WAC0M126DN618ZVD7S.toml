@@ -1,0 +1,8 @@
+kind = "create"
+object = "cycle"
+goal = "Book reading order is right on the lithos and frob docs"
+start = "2026-12-18"
+end = "2026-12-19"
+at = "2026-12-18T17:16:19Z"
+actor = "lognd"
+rev = 1
