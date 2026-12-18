@@ -2,7 +2,8 @@
 id = "01M40TVFCZEYX285E4WWM6PAX1"
 title = "Honour --emoji, --smart-punctuation, --toc and --no-colour in the book pager"
 type = "story"
-category = "in-progress"
+category = "done"
+outcome = "done"
 priority = "low"
 points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
