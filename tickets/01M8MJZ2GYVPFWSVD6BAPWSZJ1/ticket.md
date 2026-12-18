@@ -7,7 +7,7 @@ priority = "medium"
 points = 3
 reporter = "lognd"
 created = "2026-11-29T21:21:51Z"
-updated = "2026-11-29T21:21:51Z"
+updated = "2026-12-18T18:05:29Z"
 scope = ["src/book/**"]
 
 [[acceptance]]
