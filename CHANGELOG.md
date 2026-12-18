@@ -8,6 +8,34 @@ Use `cargo release` to create a new release.
 
 ## [Unreleased]
 
+### Fixed
+- Use `merman`'s CJK terminal width profile (`TerminalWidthProfile::Cjk`) when `LC_ALL`,
+  `LC_CTYPE`, or `LANG` specifies a Chinese, Japanese, or Korean locale, keeping Unicode-fallback
+  Mermaid diagrams aligned in terminals where ambiguous-width glyphs are two columns wide
+  (closes [#70](https://github.com/BIRSAx2/mdcat/issues/70)).
+
+## [2.21.0] – 2026-12-14
+
+### Changed
+- Mermaid rendering now uses merman 0.11 instead of 0.7. The Unicode fallback renders many more
+  diagram types (state, gantt, journey, mindmap, timeline, pie, git graph, …) instead of falling
+  back to the literal source, and lays out flowcharts with subgraphs, edge labels and multi-way
+  edges correctly. Diagram lines no longer carry trailing padding. Mermaid images are rasterized by
+  merman with the native font metrics it lays them out with, so node boxes match the text that is
+  painted. The `svg` feature now also enables merman's SVG, PNG and native-font support.
+
+### Fixed
+- A `code`, `html_block` or `mermaid` style with a background colour in `[theme.styles]` no longer
+  paints a full-width row in that colour after a line of a code block without syntax highlighting,
+  an HTML block or a Mermaid text diagram. The line ending was written inside the style, so the
+  terminal filled the next row with the background colour when the output scrolled the screen.
+
+### Security
+- Update `serde_json` to 1.0.157, for RUSTSEC-2026-0659: deserializing directly into a map with
+  `bool` keys could produce a non-UTF-8 error message on non-ASCII keys.
+- Update `url` to 2.5.9, for RUSTSEC-2026-0592: `Url::origin()` recursed into nested `blob:` URLs
+  without a depth limit, so a crafted URL could overflow the stack and abort the process.
+
 ## [2.20.2] – 2026-11-19
 
 ### Added
@@ -1176,7 +1204,8 @@ Use `cargo release` to create a new release.
 - Support ordered and unordered lists, with nest.
 - Show links, with references grouped by section.
 
-[Unreleased]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.20.2...HEAD
+[Unreleased]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.21.0...HEAD
+[2.21.0]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.20.2...mdcat-2.21.0
 [2.20.2]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.20.1...mdcat-2.20.2
 [2.20.1]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.20.0...mdcat-2.20.1
 [2.20.0]: https://github.com/BIRSAx2/mdcat/compare/mdcat-2.19.0...mdcat-2.20.0
