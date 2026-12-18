@@ -7,13 +7,13 @@ priority = "low"
 points = 1
 reporter = "lognd"
 created = "2026-10-03T11:58:49Z"
-updated = "2026-12-18T18:19:44Z"
+updated = "2026-12-18T18:26:08Z"
 idempotency_key = "mdcat-upstream-todo-resource-handler"
 scope = ["src/main.rs"]
 
 [[acceptance]]
 text = "Given the HTTP client cannot be built, when mdcat starts rendering, then it prints 'Error: Failed to build HTTP client: <cause>' on stderr and exits with status 1 without panicking"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given the HTTP client builds, when mdcat renders a file, then behaviour is unchanged"
