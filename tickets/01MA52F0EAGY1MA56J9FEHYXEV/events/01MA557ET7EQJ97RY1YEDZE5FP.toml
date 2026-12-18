@@ -1,0 +1,27 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-12-18T18:04:31Z"
+digest = "cf760960e1a20159829f5091f971588d2986205ea9fd3868877549d2ac74b102"
+exit_code = 0
+head = "171c81211822ea288b4763c04b5443d0fc3e3c6c"
+inline = '''
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 10a36c07-5233-4f64-a228-df154541d7a5 with nextest profile: default
+    Starting 1 test across 5 binaries (194 tests skipped)
+        PASS [   0.019s] mdcat::bin/mdcat book::contents::tests::directories_without_a_readme_get_a_heading
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.021s] 1 test run: 1 passed, 194 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "directories_without_a_readme"
+size = 679
+status = "measured"
+test_count = 1
+tests_digest = "2da77b938891aa39cb238f681fd1475223506f91bc779680fa8f51173618545e"
+at = "2026-12-18T18:04:31Z"
+actor = "lognd"
+rev = 1
