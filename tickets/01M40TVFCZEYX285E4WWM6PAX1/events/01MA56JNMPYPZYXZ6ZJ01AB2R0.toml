@@ -1,0 +1,6 @@
+kind = "field"
+field = "scope"
+new = ["pulldown-cmark-mdcat/src/ratatui.rs", "src/book/pager.rs", "src/main.rs", "FORK.md", "mdcat.1.adoc", "tests/book.rs", "tests/book/**", "changelog.d/**"]
+at = "2026-12-18T18:28:08Z"
+actor = "lognd"
+rev = 1

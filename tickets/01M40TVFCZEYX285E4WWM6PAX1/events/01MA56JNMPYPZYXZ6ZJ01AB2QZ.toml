@@ -1,0 +1,7 @@
+kind = "field"
+field = "acceptance"
+new = ["Given the book pager is opened with --smart-punctuation, when a document holds straight quotes or dashes, then they render as typographic punctuation, as in a single-file render", "Given the book pager is opened with --emoji, when a document holds :shortcode: text outside code, then it renders as the Unicode emoji and code is untouched", "Given the book pager is opened with --toc, when a document has headings, then a table of contents of them precedes the document", "Given the book pager is opened with --no-colour, when a document is rendered, then the document text carries no colour or text styling"]
+moved = []
+at = "2026-12-18T18:28:08Z"
+actor = "lognd"
+rev = 1
