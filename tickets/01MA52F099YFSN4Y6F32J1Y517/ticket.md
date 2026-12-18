@@ -8,12 +8,12 @@ points = 5
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-12-18T17:16:14Z"
-updated = "2026-12-18T17:28:59Z"
+updated = "2026-12-18T17:51:14Z"
 scope = ["src/**", "tests/**", "mdcat.1.adoc", "FORK.md", "changelog.d/**"]
 
 [[acceptance]]
 text = "Given a book in a git repository, When mdcat --book DIR --since 1w is run, Then only documents changed in the last week are in the book, in reading order, and nothing is written to disk"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given --since takes a duration (3d, 2w), a date, or a git revision, When it is a git revision, Then documents changed after that revision are kept; outside git, file modified time is used"
@@ -29,5 +29,5 @@ bound = false
 
 [[acceptance]]
 text = "Given uncommitted edits in a git repository, When the recent view is built, Then those documents count as changed now"
-bound = false
+bound = true
 +++
