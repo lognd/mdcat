@@ -1,0 +1,8 @@
+kind = "land"
+base_ref = "refs/heads/main"
+commit = "75d7afdb7c954b456f6c7d3031b513f675b340b4"
+branch = "ticket/APWSZJ1"
+pushed = false
+at = "2026-12-18T18:18:51Z"
+actor = "lognd"
+rev = 1
