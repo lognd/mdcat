@@ -7,7 +7,7 @@ priority = "low"
 points = 1
 reporter = "lognd"
 created = "2026-10-03T11:58:49Z"
-updated = "2026-12-18T18:26:12Z"
+updated = "2026-12-18T18:26:23Z"
 idempotency_key = "mdcat-upstream-todo-resource-handler"
 scope = ["src/main.rs"]
 
