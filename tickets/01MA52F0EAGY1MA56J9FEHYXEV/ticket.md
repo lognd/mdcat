@@ -8,12 +8,12 @@ points = 5
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-12-18T17:16:14Z"
-updated = "2026-12-18T17:53:53Z"
+updated = "2026-12-18T18:04:00Z"
 scope = ["src/book/**", "tests/**", "FORK.md", "changelog.d/**"]
 
 [[acceptance]]
 text = "Given pages whose first line is a GENERATED marker, When the contents is shown, Then they are grouped, dimmed and folded by default but still reachable in order"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given a directory with no README, When the contents is shown, Then a dim group row names the directory"
