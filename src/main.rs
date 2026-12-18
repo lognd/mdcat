@@ -607,6 +607,10 @@ fn main() {
                         margin,
                         tabs,
                         images: book::PagerImages::from_choice(image_protocol),
+                        smart_punctuation,
+                        emoji,
+                        toc,
+                        plain: args.no_colour,
                     };
                     match book::page(
                         book.clone(),

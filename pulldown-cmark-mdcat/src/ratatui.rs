@@ -26,7 +26,7 @@ pub use ::ratatui_image::picker::{
 };
 use ::ratatui_image::protocol::StatefulProtocol;
 use ::ratatui_image::{FontSize, StatefulImage};
-use pulldown_cmark::{Event, LinkType, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use syntect::parsing::SyntaxSet;
 use url::Url;
 
@@ -34,7 +34,9 @@ use crate::references::UrlBase;
 use crate::render::math;
 use crate::resources::{NoopResourceHandler, ResourceUrlHandler};
 use crate::terminal::PixelSize;
-use crate::{markdown_options, strip_frontmatter, Environment, Settings, TerminalProgram};
+use crate::{
+    markdown_options, strip_frontmatter, substitute_emoji, Environment, Settings, TerminalProgram,
+};
 use crate::{TerminalSize, Theme};
 
 static DEFAULT_SYNTAX_SET: OnceLock<SyntaxSet> = OnceLock::new();
@@ -61,6 +63,20 @@ pub enum ImageMode {
     Picker(ImagePicker),
 }
 
+/// Builds the table of contents events for a document, given its markdown, the parser options
+/// it is read with and the file name its entries link to (if any).
+///
+/// The builder lives with the caller (mdcat's own `toc` module), so the CLI and Ratatui output
+/// share one implementation.
+pub type TocBuilder = fn(&str, Options, Option<&str>) -> Vec<Event<'static>>;
+
+/// A table of contents to put before the document: how to build it and where its entries link.
+#[derive(Clone)]
+struct TocOption {
+    build: TocBuilder,
+    file_ref: Option<String>,
+}
+
 /// Rendering options for Ratatui output.
 #[derive(Clone)]
 pub struct RenderOptions<'a> {
@@ -71,6 +87,10 @@ pub struct RenderOptions<'a> {
     environment: Option<Environment>,
     resource_handler: &'a dyn ResourceUrlHandler,
     image_mode: ImageMode,
+    smart_punctuation: bool,
+    emoji: bool,
+    plain: bool,
+    toc: Option<TocOption>,
 }
 
 impl Default for RenderOptions<'static> {
@@ -83,6 +103,10 @@ impl Default for RenderOptions<'static> {
             environment: None,
             resource_handler: &NOOP_RESOURCE_HANDLER,
             image_mode: ImageMode::default(),
+            smart_punctuation: false,
+            emoji: false,
+            plain: false,
+            toc: None,
         }
     }
 }
@@ -126,6 +150,31 @@ impl<'a> RenderOptions<'a> {
     /// Use a custom resource handler for linked resources.
     pub fn resource_handler(mut self, resource_handler: &'a dyn ResourceUrlHandler) -> Self {
         self.resource_handler = resource_handler;
+        self
+    }
+
+    /// Render typographic punctuation (curly quotes, dashes, ellipsis), like `--smart-punctuation`.
+    pub fn smart_punctuation(mut self, smart_punctuation: bool) -> Self {
+        self.smart_punctuation = smart_punctuation;
+        self
+    }
+
+    /// Render GitHub-style `:emoji:` shortcodes as Unicode emoji, like `--emoji`.
+    pub fn emoji(mut self, emoji: bool) -> Self {
+        self.emoji = emoji;
+        self
+    }
+
+    /// Drop all colour and text styling from the rendered text, like `--no-colour`.
+    pub fn plain(mut self, plain: bool) -> Self {
+        self.plain = plain;
+        self
+    }
+
+    /// Put a table of contents built by `build` before the document, like `--toc`; its entries
+    /// link to `file_ref` when given.
+    pub fn toc(mut self, build: TocBuilder, file_ref: Option<String>) -> Self {
+        self.toc = Some(TocOption { build, file_ref });
         self
     }
 
@@ -204,14 +253,7 @@ impl<'a> Renderer<'a> {
     /// [`RenderOptions::images`] does not change that. Use [`MdcatWidget`] instead if you want
     /// images to render as overlays on top of the text.
     pub fn text_from_str(&self, markdown: &str) -> Result<Text<'static>> {
-        let settings = self.settings(self.options.columns);
-        let environment = self.environment()?;
-        push_text_str(
-            &settings,
-            &environment,
-            self.options.resource_handler,
-            markdown,
-        )
+        self.text_from_str_at_width(markdown, self.options.columns)
     }
 
     /// Render markdown read from `reader` into Ratatui text.
@@ -226,12 +268,51 @@ impl<'a> Renderer<'a> {
     fn text_from_str_at_width(&self, markdown: &str, columns: u16) -> Result<Text<'static>> {
         let settings = self.settings(columns);
         let environment = self.environment()?;
-        push_text_str(
+        let markdown = strip_frontmatter(markdown);
+        let events = self.document_events(markdown, true);
+        let mut text = push_text(
             &settings,
             &environment,
             self.options.resource_handler,
-            markdown,
-        )
+            events,
+        )?;
+        if self.options.plain {
+            strip_styles(&mut text);
+        }
+        Ok(text)
+    }
+
+    /// The events of `markdown` as these options read it: smart punctuation, emoji and, if
+    /// `with_toc`, the table of contents in front.
+    fn document_events<'m>(
+        &self,
+        markdown: &'m str,
+        with_toc: bool,
+    ) -> Box<dyn Iterator<Item = Event<'m>> + 'm> {
+        let parser_options = markdown_options(self.options.smart_punctuation);
+        let toc_events = match (&self.options.toc, with_toc) {
+            (Some(toc), true) => (toc.build)(markdown, parser_options, toc.file_ref.as_deref()),
+            _ => Vec::new(),
+        };
+        let parser = toc_events
+            .into_iter()
+            .chain(Parser::new_ext(markdown, parser_options));
+        if self.options.emoji {
+            Box::new(substitute_emoji(parser))
+        } else {
+            Box::new(parser)
+        }
+    }
+}
+
+/// Remove every colour and modifier from `text`, leaving the characters.
+fn strip_styles(text: &mut Text<'static>) {
+    text.style = Style::default();
+    for line in &mut text.lines {
+        line.style = Style::default();
+        for span in &mut line.spans {
+            span.style = Style::default();
+        }
     }
 }
 
@@ -286,6 +367,13 @@ fn renderer_hash(options: &RenderOptions<'_>) -> u64 {
             std::hash::Hash::hash(&height, &mut hasher);
             std::hash::Hash::hash(&(picker.protocol_type() as u8), &mut hasher);
         }
+    }
+    std::hash::Hash::hash(&options.smart_punctuation, &mut hasher);
+    std::hash::Hash::hash(&options.emoji, &mut hasher);
+    std::hash::Hash::hash(&options.plain, &mut hasher);
+    if let Some(toc) = &options.toc {
+        std::hash::Hash::hash(&toc.file_ref, &mut hasher);
+        std::hash::Hash::hash(&(toc.build as usize), &mut hasher);
     }
     // Identify the syntax set by pointer — same set means same highlighting.
     std::hash::Hash::hash(&(options.syntax_set as *const _), &mut hasher);
@@ -472,7 +560,8 @@ impl Renderer<'_> {
         picker: &ImagePicker,
         text: &mut Text<'static>,
     ) -> Vec<CachedImage> {
-        let assets = collect_markdown_assets(markdown);
+        let assets =
+            collect_markdown_assets(self.document_events(strip_frontmatter(markdown), false));
         let mut overlays = Vec::new();
 
         if let Ok(environment) = self.environment() {
@@ -548,8 +637,7 @@ struct MarkdownAssets {
     math: Vec<MarkdownMath>,
 }
 
-fn collect_markdown_assets(markdown: &str) -> MarkdownAssets {
-    let parser = Parser::new_ext(strip_frontmatter(markdown), markdown_options(false));
+fn collect_markdown_assets<'m>(parser: impl Iterator<Item = Event<'m>>) -> MarkdownAssets {
     let mut images = Vec::new();
     let mut math = Vec::new();
     let mut current_image: Option<MarkdownImage> = None;
@@ -1405,6 +1493,86 @@ mod tests {
 
         assert!(rendered.contains("local[1]"));
         assert!(rendered.contains("[1]: docs/readme.md Title"));
+    }
+
+    fn render_with(options: RenderOptions<'static>, markdown: &str) -> Text<'static> {
+        Renderer::new(options.width(80))
+            .text_from_str(markdown)
+            .unwrap()
+    }
+
+    fn stub_toc(_: &str, _: Options, file_ref: Option<&str>) -> Vec<Event<'static>> {
+        let label = format!("Contents of {}", file_ref.unwrap_or("nothing"));
+        vec![
+            Event::Start(Tag::Paragraph),
+            Event::Text(label.into()),
+            Event::End(TagEnd::Paragraph),
+        ]
+    }
+
+    #[test]
+    fn smart_punctuation_renders_typographic_quotes() {
+        let markdown = "\"quoted\" -- done";
+        let plain = text_content(&render_with(RenderOptions::default(), markdown));
+        let smart = text_content(&render_with(
+            RenderOptions::default().smart_punctuation(true),
+            markdown,
+        ));
+
+        assert!(plain.contains("\"quoted\""));
+        assert!(smart.contains('\u{201c}') && smart.contains('\u{2013}'));
+    }
+
+    #[test]
+    fn emoji_renders_shortcodes_outside_code_only() {
+        let markdown = "smile :+1: and `:+1:`";
+        let off = text_content(&render_with(RenderOptions::default(), markdown));
+        let on = text_content(&render_with(RenderOptions::default().emoji(true), markdown));
+
+        assert!(off.contains(":+1:"));
+        assert!(on.contains("smile \u{1f44d}"));
+        assert!(on.contains(":+1:"), "code span keeps its shortcode: {on}");
+    }
+
+    #[test]
+    fn toc_precedes_the_document_and_links_its_file() {
+        let options = RenderOptions::default().toc(stub_toc, Some("a.md".to_string()));
+        let rendered = text_content(&render_with(options, "# Title\n\nBody"));
+
+        let toc_at = rendered.find("Contents of a.md").expect("toc rendered");
+        assert!(toc_at < rendered.find("Body").unwrap());
+        let off = text_content(&render_with(RenderOptions::default(), "# Title\n\nBody"));
+        assert!(!off.contains("Contents of"));
+    }
+
+    #[test]
+    fn plain_drops_every_style() {
+        let markdown = "# Head\n\n**bold** and `code` and [link](https://example.com)";
+        let styled = render_with(RenderOptions::default(), markdown);
+        let plain = render_with(RenderOptions::default().plain(true), markdown);
+
+        let is_styled = |text: &Text<'_>| {
+            text.lines
+                .iter()
+                .flat_map(|l| &l.spans)
+                .any(|s| s.style != Style::default())
+        };
+        assert!(is_styled(&styled));
+        assert!(!is_styled(&plain));
+        assert_eq!(text_content(&styled), text_content(&plain));
+    }
+
+    #[test]
+    fn render_options_change_the_cache_key() {
+        let base = renderer_hash(&RenderOptions::default());
+        for options in [
+            RenderOptions::default().smart_punctuation(true),
+            RenderOptions::default().emoji(true),
+            RenderOptions::default().plain(true),
+            RenderOptions::default().toc(stub_toc, None),
+        ] {
+            assert_ne!(base, renderer_hash(&options));
+        }
     }
 
     #[test]

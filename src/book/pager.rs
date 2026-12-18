@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use mdcat::args::ImageProtocolChoice;
+use mdcat::toc::build_toc_events;
 use pulldown_cmark_mdcat::ratatui::{
     detect_image_picker, ImageMode, ImagePicker, ImageProtocol, MdcatWidget, RenderOptions,
     Renderer,
@@ -86,6 +87,14 @@ pub struct PagerOptions {
     pub tabs: Option<u16>,
     /// Whether to draw inline images.
     pub images: PagerImages,
+    /// Render typographic punctuation, like `--smart-punctuation`.
+    pub smart_punctuation: bool,
+    /// Render `:emoji:` shortcodes as Unicode emoji, like `--emoji`.
+    pub emoji: bool,
+    /// Put a table of contents of its headings before each document, like `--toc`.
+    pub toc: bool,
+    /// Draw no colour and no text styling, like `--no-colour`.
+    pub plain: bool,
 }
 
 /// The widest column count to render at for `--columns` (or its config default): unlike plain
@@ -198,6 +207,9 @@ impl<'a> Pager<'a> {
             .theme(settings.theme.clone())
             .syntax_theme(settings.syntax_theme.clone())
             .resource_handler(resource_handler)
+            .smart_punctuation(options.smart_punctuation)
+            .emoji(options.emoji)
+            .plain(options.plain)
             .images(match &image_picker {
                 Some(picker) => ImageMode::Picker(picker.clone()),
                 None => ImageMode::TextOnly,
@@ -537,7 +549,12 @@ impl<'a> Pager<'a> {
                 }
             }
         };
-        let renderer = Renderer::new(self.render_options.clone().environment(environment));
+        let mut render_options = self.render_options.clone().environment(environment);
+        if self.options.toc {
+            let file_ref = path.file_name().and_then(|name| name.to_str());
+            render_options = render_options.toc(build_toc_events, file_ref.map(str::to_string));
+        }
+        let renderer = Renderer::new(render_options);
         self.documents
             .insert(path.to_path_buf(), Loaded { markdown, renderer });
     }
@@ -601,7 +618,11 @@ impl<'a> Pager<'a> {
             )
         });
         if focused {
-            let style = Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD);
+            let style = if self.options.plain {
+                Style::new().add_modifier(Modifier::BOLD)
+            } else {
+                Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+            };
             Block::bordered()
                 .border_type(BorderType::Thick)
                 .border_style(style)
@@ -911,6 +932,10 @@ mod tests {
             margin: false,
             tabs: None,
             images: PagerImages::Off,
+            smart_punctuation: false,
+            emoji: false,
+            toc: false,
+            plain: false,
         }
     }
 
@@ -985,6 +1010,74 @@ mod tests {
 
     fn press(code: KeyCode) -> KeyEvent {
         KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    /// Draw the "flags" fixture with `options` and return what is on screen.
+    fn flags_screen(options: PagerOptions) -> (Buffer, String) {
+        let book = fixture_book("flags");
+        let syntax_set = two_face::syntax::extra_newlines();
+        let settings = settings(&syntax_set);
+        let mut pager = Pager::new(
+            book,
+            no_recent(),
+            &settings,
+            &NoopResourceHandler,
+            options,
+            None,
+        );
+        let buffer = draw(&mut pager, 80, 24);
+        let text = screen(&buffer);
+        (buffer, text)
+    }
+
+    #[test]
+    fn smart_punctuation_option_renders_typographic_quotes() {
+        let (_, plain) = flags_screen(options());
+        assert!(plain.contains("\"hello\""), "{plain}");
+        let (_, smart) = flags_screen(PagerOptions {
+            smart_punctuation: true,
+            ..options()
+        });
+        assert!(smart.contains("\u{201c}hello\u{201d}"), "{smart}");
+    }
+
+    #[test]
+    fn emoji_option_renders_shortcodes() {
+        let (_, off) = flags_screen(options());
+        assert!(off.contains(":tada:"), "{off}");
+        let (_, on) = flags_screen(PagerOptions {
+            emoji: true,
+            ..options()
+        });
+        assert!(!on.contains(":tada:"), "{on}");
+    }
+
+    #[test]
+    fn toc_option_lists_headings_before_the_document() {
+        let (_, off) = flags_screen(options());
+        assert_eq!(off.matches("Inner heading").count(), 1, "{off}");
+        let (_, on) = flags_screen(PagerOptions {
+            toc: true,
+            ..options()
+        });
+        assert!(on.matches("Inner heading").count() >= 2, "{on}");
+    }
+
+    #[test]
+    fn plain_option_draws_no_colour() {
+        let coloured = |buffer: &Buffer| {
+            buffer
+                .content()
+                .iter()
+                .any(|cell| cell.fg != Color::Reset || cell.bg != Color::Reset)
+        };
+        let (styled, _) = flags_screen(options());
+        assert!(coloured(&styled));
+        let (plain, _) = flags_screen(PagerOptions {
+            plain: true,
+            ..options()
+        });
+        assert!(!coloured(&plain));
     }
 
     #[test]

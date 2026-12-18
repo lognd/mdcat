@@ -61,6 +61,9 @@ On a terminal a book opens in a built-in pager:
 
 Documents fill the width of the terminal unless `--columns` (or `defaults.columns`) caps it.
 
+The pager honours `--smart-punctuation`, `--emoji`, `--toc` and `--no-colour` (and the matching
+`defaults`) like the single-file renderer.
+
 Each document remembers where you left it. A status line shows the document's title, its position
 in the book, where the order came from, and how far down you are, with `(END) -> next title` at
 the bottom of a document. Inline images render on kitty, iTerm2 and sixel terminals.
