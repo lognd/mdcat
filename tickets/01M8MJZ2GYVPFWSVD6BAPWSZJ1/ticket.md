@@ -2,7 +2,7 @@
 id = "01M8MJZ2GYVPFWSVD6BAPWSZJ1"
 title = "Book pager drops the first key press after the image protocol probe"
 type = "bug"
-category = "triage"
+category = "in-progress"
 priority = "medium"
 points = 3
 reporter = "lognd"
