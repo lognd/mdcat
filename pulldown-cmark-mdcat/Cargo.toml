@@ -70,7 +70,7 @@ regex = { version = "1.10.6", default-features = false }
 syntect = { workspace = true, features = ["plist-load", "dump-create"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1.6", default-features = false, features = ["std", "termios", "system"] }
+rustix = { version = "1.1.6", default-features = false, features = ["std", "termios", "system", "event", "fs", "pipe", "pty", "stdio"] }
 
 [target.'cfg(windows)'.dependencies]
 terminal_size = "0.4.4"

@@ -106,6 +106,24 @@ fn book_refuses_watch() {
 /// a plain xterm would, send `keys` once it has drawn, and return its exit status and output.
 #[cfg(target_os = "linux")]
 fn run_pager_in_pty(target: &str, keys: &[u8]) -> Option<(std::process::ExitStatus, String)> {
+    run_pager_in_pty_answering(target, keys, &XTERM_REPLIES)
+}
+
+/// The queries a plain xterm answers, and what it answers.
+#[cfg(target_os = "linux")]
+const XTERM_REPLIES: [(&[u8], &[u8]); 3] = [
+    (b"\x1b[c", b"\x1b[?62;22c"),
+    (b"\x1b[5n", b"\x1b[0n"),
+    (b"\x1b[6n", b"\x1b[24;1R"),
+];
+
+/// Like [`run_pager_in_pty`], but the terminal only answers the queries listed in `replies`.
+#[cfg(target_os = "linux")]
+fn run_pager_in_pty_answering(
+    target: &str,
+    keys: &[u8],
+    replies: &[(&[u8], &[u8])],
+) -> Option<(std::process::ExitStatus, String)> {
     use std::io::{Read, Write};
     use std::process::Stdio;
     use std::sync::mpsc;
@@ -134,11 +152,6 @@ fn run_pager_in_pty(target: &str, keys: &[u8]) -> Option<(std::process::ExitStat
         }
     });
 
-    let replies: [(&[u8], &[u8]); 3] = [
-        (b"\x1b[c", b"\x1b[?62;22c"),
-        (b"\x1b[5n", b"\x1b[0n"),
-        (b"\x1b[6n", b"\x1b[24;1R"),
-    ];
     let mut output = Vec::new();
     let mut sent_keys = false;
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -150,7 +163,7 @@ fn run_pager_in_pty(target: &str, keys: &[u8]) -> Option<(std::process::ExitStat
             return Some((status, String::from_utf8_lossy(&output).into_owned()));
         }
         if let Ok(chunk) = receiver.recv_timeout(Duration::from_millis(50)) {
-            for (query, reply) in replies {
+            for &(query, reply) in replies {
                 if chunk.windows(query.len()).any(|window| window == query) {
                     stdin.write_all(reply).unwrap();
                 }
@@ -188,6 +201,19 @@ fn pager_quits_on_q_and_restores_the_terminal() {
     assert!(entered < left);
     assert!(output.contains("1/2"), "{output}");
     assert!(output.contains("README + by path"), "{output}");
+}
+
+/// A terminal that never answers the image query must not leave a reader that eats the first key.
+#[cfg(target_os = "linux")]
+// frob:tests pulldown-cmark-mdcat/src/ratatui.rs::detect_image_picker
+#[test]
+fn pager_acts_on_the_first_key_when_the_terminal_ignores_the_image_query() {
+    let Some((status, output)) = run_pager_in_pty_answering("tests/book/long", b"q", &[]) else {
+        eprintln!("util-linux script is not available; skipping");
+        return;
+    };
+    assert!(status.success(), "{status:?}");
+    assert!(output.contains("1/2"), "{output}");
 }
 
 #[test]

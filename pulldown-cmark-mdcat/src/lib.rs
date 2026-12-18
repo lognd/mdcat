@@ -62,6 +62,8 @@ mod frontmatter;
 #[cfg(feature = "ratatui")]
 pub mod ratatui;
 mod references;
+#[cfg(all(feature = "ratatui", unix))]
+mod stdin_probe;
 pub mod resources;
 pub mod terminal;
 mod theme;

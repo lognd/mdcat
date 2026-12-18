@@ -239,7 +239,23 @@ impl<'a> Renderer<'a> {
 ///
 /// This delegates to `ratatui-image` and writes terminal query sequences. Call it after the TUI
 /// enters the alternate screen and before the event loop starts reading input.
+///
+/// On Unix the probe reads from a private pseudo-terminal instead of stdin, so that when the
+/// terminal answers late or never, no reader is left behind to swallow the next key press.
 pub fn detect_image_picker() -> std::result::Result<ImagePicker, ::ratatui_image::errors::Errors> {
+    #[cfg(unix)]
+    let _stdin = match crate::stdin_probe::ProbeStdin::install() {
+        Ok(stdin) => Some(stdin),
+        Err(error) => {
+            tracing::event!(
+                target: "mdcat::probe",
+                tracing::Level::WARN,
+                %error,
+                "Cannot isolate stdin for the image probe; probing the terminal directly"
+            );
+            None
+        }
+    };
     ImagePicker::from_query_stdio()
 }
 
