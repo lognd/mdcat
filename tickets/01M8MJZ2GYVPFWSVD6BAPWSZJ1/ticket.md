@@ -7,8 +7,9 @@ priority = "medium"
 points = 3
 reporter = "lognd"
 created = "2026-11-29T21:21:51Z"
-updated = "2026-12-18T18:05:29Z"
-scope = ["src/book/**"]
+updated = "2026-12-18T18:15:20Z"
+labels = ["creates:pulldown-cmark-mdcat/src/stdin_probe.rs"]
+scope = ["src/book/**", "pulldown-cmark-mdcat/src/ratatui.rs", "pulldown-cmark-mdcat/src/lib.rs", "pulldown-cmark-mdcat/Cargo.toml", "Cargo.lock", "tests/book.rs", "pulldown-cmark-mdcat/src/stdin_probe.rs"]
 
 [[acceptance]]
 text = "Given a terminal that answers the image query late or not at all, when the pager has started and a key is pressed once, then the pager acts on it"
