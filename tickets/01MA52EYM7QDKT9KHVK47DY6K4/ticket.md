@@ -2,7 +2,7 @@
 id = "01MA52EYM7QDKT9KHVK47DY6K4"
 title = "Fix book reading order on real doc sets (stray links, string-sorted indexes, README first)"
 type = "story"
-category = "todo"
+category = "in-progress"
 priority = "high"
 points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
