@@ -25,10 +25,12 @@ use crate::picker::find_markdown_files;
 
 mod frontmatter;
 mod index;
+mod marker;
 mod natural;
 mod summary;
 
 use index::index_references;
+use marker::{markers, Markers};
 use natural::natural_cmp;
 use summary::parse_summary;
 
@@ -82,6 +84,10 @@ pub struct Chapter {
     /// Whether an index document ordered the document's directory but left the document out,
     /// so that it was appended after the listed ones.
     pub unlisted: bool,
+    /// Whether a tool generated the document (see [`marker`]), so the contents folds it away.
+    pub generated: bool,
+    /// Whether the document says its status is historical or superseded.
+    pub historical: bool,
 }
 
 /// Every order, in the order the pager offers them.
@@ -550,21 +556,24 @@ impl Resolver {
                 } else {
                     index_rank(&name)
                 };
-                (child, is_directory, rank, weight, name)
+                let historical = !is_directory && self.is_historical(&child);
+                (child, is_directory, rank, weight, name, historical)
             })
             .collect();
         if self.unlisted == 0
             && children
                 .iter()
-                .any(|(_, _, rank, weight, _)| *rank == INDEX_FILES.len() && weight.is_some())
+                .any(|(_, _, rank, weight, ..)| *rank == INDEX_FILES.len() && weight.is_some())
         {
             self.note(OrderSource::Frontmatter);
         }
         children.sort_by(|left, right| {
-            let (_, _, left_rank, left_weight, left_name) = left;
-            let (_, _, right_rank, right_weight, right_name) = right;
+            let (_, _, left_rank, left_weight, left_name, left_historical) = left;
+            let (_, _, right_rank, right_weight, right_name, right_historical) = right;
+            // Historical documents come after the live ones, whatever their weight or name.
             left_rank
                 .cmp(right_rank)
+                .then_with(|| left_historical.cmp(right_historical))
                 .then_with(|| match (left_weight, right_weight) {
                     (Some(left), Some(right)) => left.total_cmp(right),
                     (Some(_), None) => Ordering::Less,
@@ -588,6 +597,11 @@ impl Resolver {
                 self.place(child, None, level);
             }
         }
+    }
+
+    /// Whether the document at `path` marks itself historical or superseded.
+    fn is_historical(&self, path: &Path) -> bool {
+        std::fs::read_to_string(path).is_ok_and(|markdown| markers(&markdown).historical)
     }
 
     /// The frontmatter weight of a document, or of a subdirectory's README or index, if this
@@ -639,12 +653,19 @@ impl Resolver {
             );
             return;
         }
-        let title = title.unwrap_or_else(|| title_from_file(&path));
+        let markdown = std::fs::read_to_string(&path).ok();
+        let Markers {
+            generated,
+            historical,
+        } = markdown.as_deref().map(markers).unwrap_or_default();
+        let title = title.unwrap_or_else(|| title_from(&path, markdown.as_deref()));
         event!(
             target: "mdcat::book",
             Level::TRACE,
             depth,
             unlisted = self.unlisted > 0,
+            generated,
+            historical,
             "Placed {}",
             path.display()
         );
@@ -653,6 +674,8 @@ impl Resolver {
             title,
             depth,
             unlisted: self.unlisted > 0,
+            generated,
+            historical,
         });
     }
 
@@ -741,11 +764,12 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Title a document by its first heading, falling back to its file stem.
-fn title_from_file(path: &Path) -> String {
-    let heading = std::fs::read_to_string(path).ok().and_then(|markdown| {
+/// Title the document at `path` with source `markdown` by its first heading, falling back to
+/// its file stem.
+fn title_from(path: &Path, markdown: Option<&str>) -> String {
+    let heading = markdown.and_then(|markdown| {
         first_heading(
-            pulldown_cmark_mdcat::strip_frontmatter(&markdown),
+            pulldown_cmark_mdcat::strip_frontmatter(markdown),
             markdown_options(false),
         )
     });
@@ -1112,5 +1136,38 @@ mod tests {
     fn normalise_folds_current_and_parent_directories() {
         assert_eq!(normalise("./a/../b/./c.md"), PathBuf::from("b/c.md"));
         assert_eq!(normalise("../c.md"), PathBuf::from("../c.md"));
+    }
+
+    #[test]
+    fn historical_documents_come_after_live_ones_in_their_directory() {
+        let root = std::env::temp_dir().join(format!("mdcat-historical-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a-old.md"), "# Old\n\nStatus: historical\n").unwrap();
+        std::fs::write(root.join("b-live.md"), "# Live\n").unwrap();
+        std::fs::write(root.join("c-gone.md"), "# Gone\n\nStatus: superseded\n").unwrap();
+        std::fs::write(root.join("d-gen.md"), "<!-- GENERATED: x -->\n# Gen\n").unwrap();
+        let book = Book::resolve(&root, BookOrder::Path).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        let names: Vec<_> = book
+            .chapters
+            .iter()
+            .map(|chapter| {
+                (
+                    file_name(&chapter.path),
+                    chapter.historical,
+                    chapter.generated,
+                )
+            })
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                ("b-live.md".into(), false, false),
+                ("d-gen.md".into(), false, true),
+                ("a-old.md".into(), true, false),
+                ("c-gone.md".into(), true, false),
+            ]
+        );
     }
 }

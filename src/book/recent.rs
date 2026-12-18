@@ -739,6 +739,8 @@ mod tests {
             path,
             depth: 0,
             unlisted: false,
+            generated: false,
+            historical: false,
         }
     }
 

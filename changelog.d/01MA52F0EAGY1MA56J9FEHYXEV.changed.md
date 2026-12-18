@@ -1,0 +1,1 @@
+mdcat: the book contents folds runs of generated pages into one row (Right unfolds, Left folds), heads directories without a README, shortens and disambiguates titles, and dims historical documents, which also sort after live ones in a directory ordered by path.

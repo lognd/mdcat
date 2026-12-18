@@ -399,6 +399,8 @@ impl<'a> Pager<'a> {
                     Action::PageUp => contents.move_by(-contents.page()),
                     Action::Top => contents.move_by(isize::MIN),
                     Action::Bottom => contents.move_by(isize::MAX),
+                    Action::PanRight => contents.expand(),
+                    Action::PanLeft => contents.collapse(),
                     Action::Confirm => {
                         let selected = contents.selected();
                         self.close_contents();
@@ -408,8 +410,6 @@ impl<'a> Pager<'a> {
                     Action::Quit => return self.apply_to_document(action),
                     Action::NextDocument
                     | Action::PreviousDocument
-                    | Action::PanRight
-                    | Action::PanLeft
                     | Action::NextOrder
                     | Action::NextWindow
                     | Action::ToggleMouse => {}

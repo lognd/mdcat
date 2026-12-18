@@ -49,7 +49,7 @@ On a terminal a book opens in a built-in pager:
 | <kbd>Left</kbd>/<kbd>Right</kbd>, <kbd>h</kbd>/<kbd>l</kbd> | pan sideways over clipped lines |
 | <kbd>Up</kbd>/<kbd>Down</kbd>, <kbd>PgUp</kbd>/<kbd>PgDn</kbd>, <kbd>Space</kbd> | scroll |
 | <kbd>g</kbd>/<kbd>G</kbd> | top or bottom of the document |
-| <kbd>Tab</kbd> | table of contents: arrows and <kbd>Enter</kbd> jump, <kbd>Tab</kbd>/<kbd>Esc</kbd> close |
+| <kbd>Tab</kbd> | table of contents: arrows and <kbd>Enter</kbd> jump, <kbd>Right</kbd>/<kbd>Left</kbd> unfold or fold a group, <kbd>Tab</kbd>/<kbd>Esc</kbd> close |
 | <kbd>N</kbd> | cycle windows of recently changed documents (all, 1d, 1w, 30d) |
 | <kbd>o</kbd> | switch to the next reading order that applies |
 | wheel, touchpad | scroll and pan; never changes document |
@@ -69,6 +69,16 @@ the bottom of a document. Inline images render on kitty, iTerm2 and sixel termin
 or a git revision; file mtimes outside git; uncommitted edits count as now). The Tab contents shows
 each document's change age, marks those changed within a week with `*`, and lists only the changed
 documents while a window is active.
+
+The contents is a display of the reading order, never a change to it. Runs of three or more
+generated pages (first line `GENERATED`, `Auto-generated` or `@generated`, or frontmatter
+`generated: true`) fold into one dim `> N generated pages` row: <kbd>Right</kbd> unfolds it,
+<kbd>Left</kbd> folds it (also from inside it), and <kbd>Enter</kbd> on it opens its first page. The
+group holding the current document starts unfolded. A directory without a README gets a dim
+heading. Titles lose a trailing parenthetical, are cut at 40 characters, and titles still shared
+by several documents gain their directory in parentheses. Documents whose `Status:` header or
+frontmatter says historical, superseded or obsolete are dimmed, and in a directory ordered by path
+they come after the live ones.
 
 The full reference is the `Reading a book` section of `man 1 mdcat` ([mdcat.1.adoc](mdcat.1.adoc)).
 
