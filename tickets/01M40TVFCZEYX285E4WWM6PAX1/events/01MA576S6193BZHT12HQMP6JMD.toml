@@ -1,0 +1,27 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-12-18T18:38:28Z"
+digest = "7983f704f0f871218c3832564ba1c05e09632b8d95dbe165495cf61053158429"
+exit_code = 0
+head = "08e9d70acf423160f7d0b92be4cdd66efe381ae7"
+inline = '''
+   Compiling pulldown-cmark-mdcat v2.20.2+lognd (<worktree>/pulldown-cmark-mdcat)
+   Compiling mdcat v2.20.2+lognd (<worktree>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.73s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 36768b47-6ef5-47f3-89bf-9c6279a0f6a1 with nextest profile: default
+    Starting 1 test across 5 binaries (200 tests skipped)
+        PASS [   0.318s] mdcat::bin/mdcat book::pager::tests::smart_punctuation_option_renders_typographic_quotes
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.322s] 1 test run: 1 passed, 200 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "smart_punctuation_option_renders_typographic_quotes"
+size = 710
+status = "measured"
+test_count = 1
+tests_digest = "a701e777f40ee5480d12da1630ae3f231487f62358569b59c8954a005fec31ab"
+at = "2026-12-18T18:38:28Z"
+actor = "lognd"
+rev = 1

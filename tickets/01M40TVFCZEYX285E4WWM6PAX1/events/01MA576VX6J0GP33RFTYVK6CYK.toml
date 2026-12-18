@@ -1,0 +1,27 @@
+kind = "evidence"
+accepts = [2]
+captured_at = "2026-12-18T18:39:08Z"
+digest = "0133e95c8106af88864634d8dd901b5e26e67597bd8df198d1a86951a78a89d0"
+exit_code = 0
+head = "08e9d70acf423160f7d0b92be4cdd66efe381ae7"
+inline = '''
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.71s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID 92e07519-0a46-45e9-8871-d9f24f8b84f0 with nextest profile: default
+    Starting 1 test across 5 binaries (200 tests skipped)
+        PASS [   0.328s] mdcat::bin/mdcat book::pager::tests::emoji_option_renders_shortcodes
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.330s] 1 test run: 1 passed, 200 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "emoji_option_renders_shortcodes"
+size = 665
+status = "measured"
+test_count = 1
+tests_digest = "7ee42561e3be56d58c491bf60a0b10cc4955d58f461243f7740aa767ef17462a"
+at = "2026-12-18T18:39:08Z"
+actor = "lognd"
+rev = 1
