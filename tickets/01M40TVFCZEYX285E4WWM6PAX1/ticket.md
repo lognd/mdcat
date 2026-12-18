@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-10-03T12:12:05Z"
-updated = "2026-12-18T18:39:10Z"
+updated = "2026-12-18T18:39:12Z"
 persona = "a reader of long documentation sets"
 capability = "get the same rendering options in the book pager as in plain mdcat"
 outcome_text = "my config defaults apply whether I page a book or pipe it"
@@ -29,7 +29,7 @@ bound = true
 
 [[acceptance]]
 text = "Given the book pager is opened with --no-colour, when a document is rendered, then the document text carries no colour or text styling"
-bound = false
+bound = true
 +++
 
 The pager renders through pulldown_cmark_mdcat::ratatui::Renderer, which parses with markdown_options(false) and takes neither event transforms (emoji, TOC) nor a dumb-terminal style. Piped book output already honours all of these since it goes through process_file. Found while building the pager (~EPP5C3X).
