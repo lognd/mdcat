@@ -79,19 +79,25 @@ start_merge() {
     fi
 }
 
-# Resolve conflict hunks in Cargo.toml that only differ in the package version line: take
-# upstream's version and add the fork's suffix. Other hunks keep their markers.
+# Resolve conflict hunks in Cargo.toml that only differ in the package version line or the
+# pulldown-cmark-mdcat pin: take upstream's version and add the fork's suffix. Other hunks keep their markers.
 resolve_version() {
     is_conflicted Cargo.toml || return 0
     local resolved
     resolved="$(mktemp)"
     awk -v suffix="$VERSION_SUFFIX" '
         function is_version(line) { return line ~ /^version = "[^"]*"$/ }
-        function flush_hunk(    version) {
+        function is_pin(line) { return line ~ /^pulldown-cmark-mdcat = \{ version = "=[^"]*"/ }
+        function strip_pin(line) { sub(/version = "=[^"]*"/, "", line); return line }
+        function flush_hunk(    version, pin) {
             if (n_ours == 1 && n_theirs == 1 && is_version(ours[1]) && is_version(theirs[1])) {
                 version = theirs[1]
                 sub(/^version = "/, "", version); sub(/"$/, "", version); sub(/\+.*$/, "", version)
                 print "version = \"" version suffix "\""
+            } else if (n_ours == 1 && n_theirs == 1 && is_pin(ours[1]) && is_pin(theirs[1]) && strip_pin(ours[1]) == strip_pin(theirs[1])) {
+                pin = theirs[1]
+                match(pin, /version = "=[^"+]*/)
+                print substr(pin, 1, RSTART + RLENGTH - 1) suffix substr(pin, RSTART + RLENGTH)
             } else {
                 print open_marker
                 for (i = 1; i <= n_ours; i++) print ours[i]
