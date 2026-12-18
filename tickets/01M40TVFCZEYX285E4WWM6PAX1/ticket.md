@@ -8,7 +8,7 @@ points = 3
 parent = "01M40SN4N73X0X52REQ2V7JZCX"
 reporter = "lognd"
 created = "2026-10-03T12:12:05Z"
-updated = "2026-12-18T18:39:08Z"
+updated = "2026-12-18T18:39:10Z"
 persona = "a reader of long documentation sets"
 capability = "get the same rendering options in the book pager as in plain mdcat"
 outcome_text = "my config defaults apply whether I page a book or pipe it"
@@ -25,7 +25,7 @@ bound = true
 
 [[acceptance]]
 text = "Given the book pager is opened with --toc, when a document has headings, then a table of contents of them precedes the document"
-bound = false
+bound = true
 
 [[acceptance]]
 text = "Given the book pager is opened with --no-colour, when a document is rendered, then the document text carries no colour or text styling"
