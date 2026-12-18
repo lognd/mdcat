@@ -1,0 +1,9 @@
+kind = "cycle"
+op = "over-commit"
+ticket = "01MA52F099YFSN4Y6F32J1Y517"
+committed = 5
+text = "5-pt feature; velocity-derived capacity is too low for a single ticket"
+capacity = 3
+at = "2026-12-18T17:28:59Z"
+actor = "lognd"
+rev = 1
