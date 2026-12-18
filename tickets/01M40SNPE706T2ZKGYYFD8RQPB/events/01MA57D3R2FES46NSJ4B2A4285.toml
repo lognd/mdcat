@@ -1,0 +1,6 @@
+kind = "transition"
+from = "triage"
+to = "todo"
+at = "2026-12-18T18:42:35Z"
+actor = "lognd"
+rev = 1
