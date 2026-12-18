@@ -1,0 +1,25 @@
+kind = "evidence"
+accepts = [2, 5]
+captured_at = "2026-12-18T17:51:16Z"
+digest = "eb3ec8ef5d78f9a787fd2f4e22f321e8389daa23523a5aa8819ad0fc15688a30"
+exit_code = 0
+head = "226f9f75c59df6b6d1df83702c9d7cebf05789c9"
+inline = '''
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID eece8f66-c31a-46da-a592-053f2d8955ed with nextest profile: default
+    Starting 1 test across 5 binaries (184 tests skipped)
+        PASS [   0.114s] mdcat::bin/mdcat book::recent::tests::collect_gives_every_chapter_a_time_and_opens_in_the_since_window
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.116s] 1 test run: 1 passed, 184 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "-j 2 -E 'test(collect_gives_every)'"
+size = 595
+status = "measured"
+test_count = 1
+tests_digest = "a7e31d6a6a7eb15dc068ce09962c0a58b8fc404898c66d87795fc1a0703bd2cc"
+at = "2026-12-18T17:51:16Z"
+actor = "lognd"
+rev = 1
