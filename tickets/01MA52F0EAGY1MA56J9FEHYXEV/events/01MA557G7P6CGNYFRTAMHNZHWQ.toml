@@ -1,0 +1,28 @@
+kind = "evidence"
+accepts = [1]
+captured_at = "2026-12-18T18:04:33Z"
+digest = "48dcfa7d30d178093fd270377c6d1025a82ac8522e8131321901947803f7320d"
+exit_code = 0
+head = "171c81211822ea288b4763c04b5443d0fc3e3c6c"
+inline = '''
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.67s
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+ Nextest run ID ab472b2d-dfb5-4f91-9894-5241f2a0e1a0 with nextest profile: default
+    Starting 1 test across 5 binaries (194 tests skipped)
+        PASS [   0.013s] mdcat::bin/mdcat book::contents::tests::long_titles_are_shortened_and_duplicates_name_their_directory
+\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
+     Summary [   0.014s] 1 test run: 1 passed, 194 skipped
+'''
+passed = true
+provider = "nextest"
+ref = "long_titles_are_shortened"
+size = 750
+status = "measured"
+test_count = 1
+tests_digest = "497631a8e911011a70c564458a4c2d98c07d3291b40aaa7382949011e1800c76"
+at = "2026-12-18T18:04:33Z"
+actor = "lognd"
+rev = 1
