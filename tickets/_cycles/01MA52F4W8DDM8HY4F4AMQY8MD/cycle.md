@@ -4,6 +4,7 @@ start = "2026-12-18"
 end = "2026-12-19"
 goal = "Book reading order is right on the lithos and frob docs"
 state = "planned"
+tickets = ["01MA52EYM7QDKT9KHVK47DY6K4"]
 created = "2026-12-18T17:16:19Z"
-updated = "2026-12-18T17:16:19Z"
+updated = "2026-12-18T17:16:25Z"
 +++
