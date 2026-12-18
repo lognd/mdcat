@@ -1,0 +1,7 @@
+kind = "field"
+field = "acceptance"
+new = ["Given a document linking to another document of the book by a relative path, When the reader opens the link list with f and presses Enter on it, Then the pager shows that document", "Given a link with an #anchor or an unnormalised path like ./sub/../b.md, When it is followed, Then it resolves to the same document as the plain path", "Given a followed link, When the reader presses Backspace or b, Then the pager returns to the previous document at its remembered scroll position", "Given an external or unresolvable link, When it is followed, Then the status line says so and the pager neither crashes nor changes document"]
+moved = []
+at = "2026-12-18T18:42:35Z"
+actor = "lognd"
+rev = 1
